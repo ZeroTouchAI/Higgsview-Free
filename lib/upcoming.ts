@@ -21,7 +21,7 @@ const NOISE = /prompt-guide|community|webinar|^\/mcp|^\/(enterprise|team-plan|pr
 const APP_CATEGORIES = /^(camera-motion|enhance-style|face-identity|video-editing|ads-products|games-characters|extras|trending-templates)$/;
 // Higgsfield slugs that map to something Higgsview already has under another name.
 const ALIASES: Record<string, string> = {
-  "ai-headshot-generator": "headshot", "image-background-remover": "remove-bg", "surrounded-by-animals": "micro-beasts", lidar: "lidar-transition",
+  "ai-headshot-generator": "headshot", "image-background-remover": "remove-bg", "surrounded-by-animals": "micro-beasts", lidar: "lidar-transition", "link-to-video-ad": "click-to-ad",
 };
 const BUILT_PAGES = new Set(["/", "/ai-image", "/ai-video", "/cinematic-video-generator", "/storyboard-generator", "/image-editing", "/kling-3.0", "/flux-2-intro", "/gpt-2",
   "/seedream-5.0", "/seedream-5.0-pro", "/grok-imagine", "/seedance", "/seedance/2.0", "/seedance/2.5", "/veo3.1", "/genjutsu", "/wan-animate-ai-video", "/ai-ad-generator",
@@ -41,6 +41,7 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-long-video-generator": ["built", "Script to Video + Join Clips"], "/script-to-video": ["built", "Script to Video"], "/url-to-video": ["built", "URL to Video"], "/explainer-intro": ["built", "Explainer app"],
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
+  "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
   "/ai-anime-generator": ["built", "AI Anime Generator app"], "/ai-anime-video-generator": ["built", "AI Anime Video Generator app"], "/nano-banana-2-1-intro": ["built", "Nano Banana 2.1 model"],
   "/ideogram-4-5-intro": ["built", "Ideogram V3 model (4.5 isn't on Kie.ai yet)"],
   "/sora-2": ["ignored", "Not available on Kie.ai"], "/recraft-v4-styles": ["ignored", "Not available on Kie.ai (use Soul presets)"],
