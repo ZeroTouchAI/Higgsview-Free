@@ -128,6 +128,16 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
+    id: "kling-4-5", name: "Kling 4.5 Preview", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.044, "1080p": 0.177 }, defaultRes: "480p",
+    desc: "Single clips up to 45 seconds with multi-shot storytelling and native audio (always on).",
+    durations: [5, 10, 15, 30, 45], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "1080p"],
+    frames: "start-end",
+    build: (p) =>
+      p.start
+        ? { model: "kling-4.5-preview/image-to-video", input: { prompt: p.prompt, first_frame_url: p.start, last_frame_url: p.end, resolution: p.resolution, duration: p.duration } }
+        : { model: "kling-4.5-preview/text-to-video", input: { prompt: p.prompt, aspect_ratio: p.aspect, resolution: p.resolution, duration: p.duration } },
+  },
+  {
     id: "kling-3", name: "Kling 3.0", badge: "TOP", mode: "create", tier: "standard", usdPerSec: { std: 0.07, pro: 0.09 }, usdPerSecAudio: { std: 0.1, pro: 0.135 }, defaultRes: "std",
     desc: "The new standard in photorealism with advanced motion complexity.",
     durations: [5, 10, 15], aspects: ["16:9", "9:16", "1:1"], resolutions: ["std", "pro"],
@@ -418,6 +428,13 @@ export const MODELS: Model[] = [
       model: "nano-banana-2",
       input: { prompt: p.prompt, image_input: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution, output_format: "png" },
     }),
+  },
+  {
+    id: "nano-banana-3", name: "Nano Banana 3", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.02, "2K": 0.03, "4K": 0.045, "8K": 0.09 }, defaultRes: "1K",
+    desc: "Google's newest image model: sharper text and edits, up to 8K output, up to 14 reference images.",
+    durations: [], aspects: ["1:1", "16:9", "9:16", "4:3", "3:4", "4:5", "5:4", "2:3", "3:2", "21:9", "auto"], resolutions: ["1K", "2K", "4K", "8K"],
+    frames: "start", refs: 13,
+    build: (p) => ({ model: "nano-banana-3", input: { prompt: p.prompt, image_input: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution, output_format: "png" } }),
   },
   {
     id: "nano-banana-2-1", name: "Nano Banana 2.1", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.02, "2K": 0.03, "4K": 0.045 }, defaultRes: "1K",
