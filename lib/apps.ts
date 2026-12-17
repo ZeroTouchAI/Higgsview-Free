@@ -268,6 +268,15 @@ Fixes: 3 concrete bullets
 Better hooks: 2 alternative opening lines`, (i) => ({ video: i.video }))] },
   { id: "breakdown", name: "Breakdown", cat: "smart", out: "text", desc: "Scan any photo: objects, brands, materials and estimated prices.", inputs: photo,
     steps: [ask(() => "Break this image down. List every notable item (clothing, accessories, products, furniture, gadgets) as bullets: item — likely brand or style — material — estimated retail price in USD. End with a one-line style summary.", (i) => ({ start: i.start }))] },
+  { id: "similarity-score", name: "Similarity Score", cat: "smart", badge: "NEW", out: "text", desc: "Check how closely your image or video resembles famous characters, brands or artworks before you post it.",
+    inputs: [], optional: [["start", "Your image"], ["video", "Or your video"]],
+    steps: [ask(() => `You are an intellectual-property reviewer for social-media creators. Look at this image or video and judge how closely it resembles existing copyrighted characters, brand logos, trademarks or well-known artworks. Do NOT identify real people from their faces; only flag clearly recognizable characters, logos, brands and artworks.
+Reply in this format:
+IP similarity score: <0-100> (0 = clearly original, 100 = near copy)
+Possible matches: bullets naming what it resembles and what in the image causes it (or "none found").
+Risk: one sentence on how likely this is to get flagged or taken down.
+Make it more original: 3 concrete bullets.
+This is guidance for creators, not legal advice.`, (i) => ({ start: i.start, video: i.video }))] },
   { id: "click-to-ad", name: "Click to Ad", cat: "ads", badge: "PRO", out: "video", desc: "Paste a product link: AI reads the page, writes the ad, builds the scene and makes the video.",
     inputs: [], text: { label: "Product page link", placeholder: "https://yourstore.com/products/…" },
     steps: [
@@ -469,6 +478,7 @@ Better hooks: 2 alternative opening lines`, (i) => ({ video: i.video }))] },
     ["graffiti-ad", "Graffiti Ad", "Your product as bold street-art graffiti.", "A huge colorful graffiti mural of the product painted on a city wall.", "Camera slides along the wall revealing the mural, spray paint mist in the air."],
     ["fridge-ad", "Fridge Ad", "Your product in an opening fridge.", "The product on the lit shelf of an open fridge, fresh and cold with condensation.", "The fridge door swings open, cold mist rolls out, the product glows."],
     ["volcano-ad", "Volcano Ad", "Your product erupting from a volcano.", "The product rising from an erupting volcano, lava and sparks around it.", "Dramatic eruption, the product launches upward in slow motion."],
+    ["freezing", "Freezing", "Your product frozen inside dramatic melting ice.", "The product encased in a block of clear glacial ice with frost and fine cracks, cold blue light, drifting mist.", "The ice begins to crack and melt, water drips and mist swirls while the camera slowly pushes in and the product gleams."],
     ["packshot", "Packshot", "A polished final-frame product shot for your ad.", "A premium advertising packshot of the product on a clean surface with soft reflections.", "Slow elegant turntable rotation, light sweep across the product."],
     ["poster", "Poster", "A bold poster-style ad visual.", "A bold graphic poster ad featuring the product, strong typography space and color blocks.", "Subtle parallax camera move across the poster, light flicker."],
     ["macroshot-product", "Macroshot Product", "Extreme close-up detail shots.", "Extreme macro close-up of the product's texture and details, shallow depth of field.", "Slow macro slide across the surface with rack focus."],
