@@ -22,6 +22,7 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
       ["AI Influencer", "/apps/ai-influencer", "A consistent AI persona in any scene"],
       ["Clothes Changer", "/apps/clothes-changer", "Change any outfit on a photo"],
       ["Hairstyle Changer", "/apps/hairstyle-changer", "Try new cuts and colors"],
+      ["Anime Generator", "/apps/anime", "Photo or sketch into anime art", "NEW"],
       ["Breakdown", "/apps/breakdown", "Identify items, brands and prices in a photo"],
       ["Cinematic Cameras", "/cinema", "Image generation with camera controls"],
       ["Edit Image", "/image?model=nano-banana-2", "Upload an image and describe the change"],
@@ -41,6 +42,7 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
   Video: {
     features: [
       ["Create Video", "/video", "Generate AI videos", "TOP"],
+      ["Anime Video", "/apps/anime-video", "Photo or footage into anime", "NEW"],
       ["Cinema Studio", "/cinema", "Cinematic video with camera, lens and moves"],
       ["Genjutsu", "/video?tab=swap", "Transfer motion or swap objects from a reference video", "NEW"],
       ["Effects", "/effects", "Viral VFX presets"],

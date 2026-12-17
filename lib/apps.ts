@@ -85,6 +85,19 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Anime looks for the AI Anime Generator / AI Anime Video Generator apps (choice list = these keys).
+const ANIME_STYLES: Record<string, string> = {
+  "Shonen (action)": "bold action anime in a modern shonen style: strong ink outlines, crisp cel shading, an intense determined expression, a dramatic low angle, speed lines and energy in the background",
+  "Shojo (soft & sparkly)": "soft shojo anime: large sparkling eyes, delicate fine linework, pastel colors, floating petals and sparkles",
+  "Chibi": "cute chibi anime: oversized head, tiny body, big shiny eyes, simple rounded shapes, bright flat colors",
+  "Black & white manga": "black-and-white manga art: crisp ink lines, screentone shading, dramatic hatching, no color",
+  "Anime profile picture": "a clean anime profile picture: face centered, square framing, soft colored background, polished cel shading",
+  "Feature-film anime": "a lush hand-painted feature-film anime look: soft painterly background, gentle natural light, detailed clouds and greenery",
+  "Cyberpunk anime": "neon cyberpunk anime: rain-slicked night city, glowing signs, sharp cel shading, cool teal and magenta palette",
+  "Retro 90s anime": "retro 1990s cel-animated anime: slightly grainy film, muted palette, hand-drawn cel look",
+};
+const animeLook = (i: AppInput) => `${ANIME_STYLES[i.choice ?? ""] ?? ANIME_STYLES["Shonen (action)"]}${i.text ? `, ${i.text}` : ""}`;
+
 // "gemini:<name>" → Gemini 3.1 Flash TTS (~$0.004/line, default); anything else is an ElevenLabs voice id.
 export const VOICES: Record<string, string> = {
   "Puck (upbeat)": "gemini:Puck", "Charon (informative)": "gemini:Charon", "Kore (firm)": "gemini:Kore", "Fenrir (excitable)": "gemini:Fenrir",
@@ -393,6 +406,17 @@ Better hooks: 2 alternative opening lines`, (i) => ({ video: i.video }))] },
     text: { label: "Details (optional)", placeholder: "Copper color", optional: true },
     choice: { label: "Hairstyle", options: ["Bob cut", "Pixie cut", "Long waves", "Curtain bangs", "Box braids", "Buzz cut", "Taper fade", "Man bun", "Curly afro", "Platinum blonde", "Full beard", "Clean shaven"] },
     steps: [nano((i) => `Give the person a ${i.choice ?? "new"} hairstyle${i.text ? `, ${i.text}` : ""}, realistic hair texture and hairline. ${KEEP} Everything else unchanged.`)] },
+  { id: "anime", name: "AI Anime Generator", cat: "style", badge: "NEW", out: "image", desc: "Turn a photo or sketch into anime art: shonen, shojo, chibi, manga and more. Your likeness stays recognizable.",
+    inputs: [["start", "Your photo or sketch"]], text: { label: "Details (optional)", placeholder: "Silver hair, school uniform, cherry blossoms", optional: true },
+    choice: { label: "Anime style", options: Object.keys(ANIME_STYLES) },
+    steps: [nano((i) => `Redraw this as ${animeLook(i)}. Keep the subject's face shape, features, hair and expression recognizable. ${KEEP}`)] },
+  { id: "anime-video", name: "AI Anime Video Generator", cat: "style", badge: "NEW", out: "video", desc: "Turn a photo into an anime clip, or restyle real footage as anime. Motion stays natural.",
+    inputs: [], optional: [["video", "Your video (3–15s)"], ["start", "Or a photo"]], text: { label: "Details (optional)", placeholder: "Silver hair, cherry blossoms", optional: true },
+    choice: { label: "Anime style", options: Object.keys(ANIME_STYLES) },
+    steps: (i) => i.video
+      ? [omni((x) => `Restyle the entire video as ${animeLook(x)}. Keep every movement, the timing, the camera and the composition exactly the same.`)]
+      : [nano((x) => `Redraw this as ${animeLook(x)}. Keep the subject's face shape, features, hair and expression recognizable. ${KEEP}`),
+         animate("Anime-style animation: expressive hair and cloth movement, a slow camera push-in, drifting particles, smooth natural motion.")] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
