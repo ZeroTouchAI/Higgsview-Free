@@ -42,6 +42,7 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
   "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
+  "/kling/4": ["built", "Kling 4.0 model"], "/kling-4-0-intro": ["built", "Kling 4.0 model"],
   "/nano-banana/3": ["built", "Nano Banana 3 model"], "/kling/4-5": ["built", "Kling 4.5 Preview model"], "/kling": ["built", "Kling 3.0 + 4.5 Preview models"], "/kling/3": ["built", "Kling 3.0 model"],
   "/wan": ["built", "Wan 2.6 + 2.7 models"], "/nano-banana-intro": ["built", "Nano Banana 2 / 2.1 / 3 / Pro models"],
   "/meta-muse/video-2": ["ignored", "Not available on Kie.ai"], "/meta-muse/image-2": ["ignored", "Not available on Kie.ai"], "/magi-2-intro": ["ignored", "Not available on Kie.ai"],
