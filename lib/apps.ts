@@ -85,6 +85,20 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Isekai: your photos become cartoon characters in a short animated story (our take on Higgsfield Isekai; no licensed scene library).
+const ISEKAI: Record<string, { scene: string; motion: string }> = {
+  "Birthday": { scene: "a cozy living room birthday party with balloons, a cake with lit candles, confetti and warm lights; one character is the birthday star", motion: "the birthday character blows out the candles, confetti bursts and everyone cheers" },
+  "Holiday greeting": { scene: "a snowy winter holiday evening with glowing string lights, a decorated tree and warm window light", motion: "snow drifts down, the characters wave and smile, the lights twinkle" },
+  "Couple / anniversary": { scene: "a romantic sunset on a flowering cliffside meadow with petals in the wind", motion: "the characters turn to each other and smile while petals swirl around them" },
+  "Family adventure": { scene: "a sunny road trip adventure through green hills with a small colorful van", motion: "the van rolls along, the characters laugh and point at the horizon" },
+  "Best friends": { scene: "a city rooftop at golden hour with a glowing skyline", motion: "the friends high-five, laugh and look out at the skyline" },
+  "Fantasy quest": { scene: "a magical fantasy world with floating islands, glowing crystals and a huge sky; the characters are heroes in simple adventurer outfits", motion: "the heroes step forward as wind sweeps their hair and magic particles drift past, the camera slowly pushing in" },
+};
+const isekaiLook = (i: AppInput) => {
+  const s = ISEKAI[i.choice ?? ""] ?? ISEKAI["Birthday"];
+  return { ...s, who: i.end ? "The first photo is character one and the second photo is character two." : "The photo is the main character." };
+};
+
 // Anime looks for the AI Anime Generator / AI Anime Video Generator apps (choice list = these keys).
 const ANIME_STYLES: Record<string, string> = {
   "Shonen (action)": "bold action anime in a modern shonen style: strong ink outlines, crisp cel shading, an intense determined expression, a dramatic low angle, speed lines and energy in the background",
@@ -426,6 +440,14 @@ This is guidance for creators, not legal advice.`, (i) => ({ start: i.start, vid
       ? [omni((x) => `Restyle the entire video as ${animeLook(x)}. Keep every movement, the timing, the camera and the composition exactly the same.`)]
       : [nano((x) => `Redraw this as ${animeLook(x)}. Keep the subject's face shape, features, hair and expression recognizable. ${KEEP}`),
          animate("Anime-style animation: expressive hair and cloth movement, a slow camera push-in, drifting particles, smooth natural motion.")] },
+  { id: "isekai", name: "Isekai", cat: "style", badge: "NEW", out: "video", desc: "Become the hero of your own animated story: your photos turn into cartoon characters in a short animated scene. Great as a birthday or holiday gift.",
+    inputs: [["start", "You (clear face photo)"]], optional: [["end", "Someone you love (optional)"]],
+    text: { label: "Story details (optional)", placeholder: "Her name is Mia, she loves dogs, the cake is chocolate", optional: true },
+    choice: { label: "Story", options: Object.keys(ISEKAI) },
+    steps: [
+      nano((i) => { const s = isekaiLook(i); return `A single frame from a hand-drawn animated cartoon film: ${s.scene}. ${s.who} Draw each person as a cartoon character in this animated style, keeping their face shape, hair, skin tone and outfit colors recognizable.${i.text ? ` ${i.text}.` : ""}`; }),
+      animate((i) => { const s = isekaiLook(i); return `A short animated story moment in the same hand-drawn cartoon style: ${s.motion}. Expressive 2D character animation, gentle camera movement, smooth natural motion.`; }),
+    ] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },

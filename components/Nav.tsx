@@ -43,6 +43,7 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
     features: [
       ["Create Video", "/video", "Generate AI videos", "TOP"],
       ["Anime Video", "/apps/anime-video", "Photo or footage into anime", "NEW"],
+      ["Isekai", "/apps/isekai", "You, starring in a cartoon story", "NEW"],
       ["Cinema Studio", "/cinema", "Cinematic video with camera, lens and moves"],
       ["Genjutsu", "/video?tab=swap", "Transfer motion or swap objects from a reference video", "NEW"],
       ["Effects", "/effects", "Viral VFX presets"],
