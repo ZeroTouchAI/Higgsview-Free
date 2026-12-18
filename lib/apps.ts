@@ -85,6 +85,22 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Mangaka: idea -> 6-panel script (Gemini) -> one finished, lettered page (Nano Banana 3). Our take on Higgsfield Mangaka (no multi-chapter agent).
+const MANGA_STYLES: Record<string, string> = {
+  "Black & white manga": "a black-and-white manga page: crisp ink linework, screentone shading, dramatic paneling, no color",
+  "Color manga": "a full-color manga page: clean cel shading, vibrant colors, dramatic paneling",
+  "Comic book": "a Western comic book page: bold inks, halftone dots, saturated colors, dynamic paneling",
+  "Webtoon (vertical)": "a vertical webtoon strip: clean digital color, soft shading, panels stacked top to bottom",
+};
+const mangaPrompt = (i: AppInput, notes?: string) => {
+  const j = jsonOf(notes);
+  const panels = (Array.isArray(j.panels) ? (j.panels as Record<string, unknown>[]) : []).slice(0, 6);
+  const list = panels.map((p, n) => `Panel ${n + 1}: ${str(p.shot)}${str(p.dialogue) ? ` Speech bubble: "${str(p.dialogue)}"` : ""}`).join("\n");
+  return `Draw ONE finished page: ${MANGA_STYLES[i.choice ?? ""] ?? MANGA_STYLES["Black & white manga"]}. Title: "${str(j.title)}". The same lead character appears consistently in every panel: ${str(j.character) || "the hero of the story"}.${i.start ? " Base the lead character on the person in image 1 (recognizable face)." : ""}
+${list}
+Letter the speech bubbles exactly as written, cleanly and legibly, with no other text on the page.`;
+};
+
 // Isekai: your photos become cartoon characters in a short animated story (our take on Higgsfield Isekai; no licensed scene library).
 const ISEKAI: Record<string, { scene: string; motion: string }> = {
   "Birthday": { scene: "a cozy living room birthday party with balloons, a cake with lit candles, confetti and warm lights; one character is the birthday star", motion: "the birthday character blows out the candles, confetti bursts and everyone cheers" },
@@ -447,6 +463,16 @@ This is guidance for creators, not legal advice.`, (i) => ({ start: i.start, vid
     steps: [
       nano((i) => { const s = isekaiLook(i); return `A single frame from a hand-drawn animated cartoon film: ${s.scene}. ${s.who} Draw each person as a cartoon character in this animated style, keeping their face shape, hair, skin tone and outfit colors recognizable.${i.text ? ` ${i.text}.` : ""}`; }),
       animate((i) => { const s = isekaiLook(i); return `A short animated story moment in the same hand-drawn cartoon style: ${s.motion}. Expressive 2D character animation, gentle camera movement, smooth natural motion.`; }),
+    ] },
+  { id: "mangaka", name: "Mangaka", cat: "studio", badge: "NEW", out: "image", desc: "Turn an idea into a finished manga, comic or webtoon page: AI writes a six-panel script, keeps your hero consistent and letters the speech bubbles.",
+    inputs: [], optional: [["start", "Photo of your hero (optional)"]],
+    text: { label: "Your story idea", placeholder: "A shy robot repairman discovers his toaster is the last of an ancient order of knights" },
+    choice: { label: "Style", options: Object.keys(MANGA_STYLES) },
+    steps: [
+      ask((i) => `You are a manga writer. Turn this story idea into ONE page of exactly 6 panels. Write in the same language as the idea. Reply with JSON only:
+{"title":"short title","character":"one sentence describing the lead character's face, hair and outfit so they can be drawn the same way in every panel","panels":[{"shot":"what is drawn: framing, action, setting","dialogue":"one short line of dialogue or caption, max 8 words, or empty"}]}
+Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in the attached photo; describe their look from it." : ""}`, (i) => ({ start: i.start })),
+      (i, _prev, notes) => ({ modelId: "nano-banana-3", params: { prompt: mangaPrompt(i, notes), start: i.start, aspect: i.choice === "Webtoon (vertical)" ? "9:16" : "3:4", resolution: "2K" } }),
     ] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },

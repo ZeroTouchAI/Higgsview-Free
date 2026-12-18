@@ -23,6 +23,7 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
       ["Clothes Changer", "/apps/clothes-changer", "Change any outfit on a photo"],
       ["Hairstyle Changer", "/apps/hairstyle-changer", "Try new cuts and colors"],
       ["Anime Generator", "/apps/anime", "Photo or sketch into anime art", "NEW"],
+      ["Mangaka", "/apps/mangaka", "Idea into a manga page", "NEW"],
       ["Breakdown", "/apps/breakdown", "Identify items, brands and prices in a photo"],
       ["Cinematic Cameras", "/cinema", "Image generation with camera controls"],
       ["Edit Image", "/image?model=nano-banana-2", "Upload an image and describe the change"],
