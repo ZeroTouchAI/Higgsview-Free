@@ -128,6 +128,32 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
+    id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (no reference video; with one the rate drops but input seconds are billed too)
+    desc: "Kling's newest: clips up to 30 seconds with native audio from text, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
+    frames: "none", refs: 10, refVideos: 5,
+    build: (p) => {
+      const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // Higgsview says "image 1"; Kling wants "@image_1". Any reference the prompt doesn't mention is listed at the end.
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1").replace(/\bvideo\s*(\d+)\b/gi, "@video_$1");
+      const missing = [...images.map((_, i) => `@image_${i + 1}`), ...videos.map((_, i) => `@video_${i + 1}`)].filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      return {
+        model: "kling-4.0/reference-to-video",
+        input: {
+          prompt,
+          duration: p.duration,
+          resolution: p.resolution,
+          dynamic_range: "sdr",
+          aspect_ratio: p.aspect === "adaptive" ? undefined : p.aspect,
+          image_urls: images.length ? images : undefined,
+          video_urls: videos.length ? videos : undefined,
+          keep_original_sound: videos.length ? false : undefined,
+        },
+      };
+    },
+  },
+  {
     id: "kling-4-5", name: "Kling 4.5 Preview", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.044, "1080p": 0.177 }, defaultRes: "480p",
     desc: "Single clips up to 45 seconds with multi-shot storytelling and native audio (always on).",
     durations: [5, 10, 15, 30, 45], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "1080p"],
