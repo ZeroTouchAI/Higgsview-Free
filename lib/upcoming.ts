@@ -42,6 +42,7 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
   "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
+  "/mangaka-intro": ["built", "Mangaka app (idea to one lettered manga page; no multi-chapter agent)"],
   "/isekai-intro": ["built", "Isekai app (your photos as cartoon characters in a story; no licensed scene library)"],
   "/kling/4": ["built", "Kling 4.0 model"], "/kling-4-0-intro": ["built", "Kling 4.0 model"],
   "/nano-banana/3": ["built", "Nano Banana 3 model"], "/kling/4-5": ["built", "Kling 4.5 Preview model"], "/kling": ["built", "Kling 3.0 + 4.5 Preview models"], "/kling/3": ["built", "Kling 3.0 model"],
