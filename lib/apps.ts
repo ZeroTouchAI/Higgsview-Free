@@ -85,6 +85,9 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Soul Cast: archetype + brief -> character sheet text (Gemini) + a casting-sheet image (Nano Banana 3). Our take on Higgsfield Soul Cast (no saved cast, no $5 face lock).
+const CAST_ARCHETYPES = ["Hero", "Everyman", "Rebel", "Innocent", "Caregiver", "Explorer", "Lover", "Creator", "Jester", "Sage", "Magician", "Ruler"];
+
 // Shorts Studio: topic -> spoken script (Gemini) -> presenter frame (Nano Banana 2) -> talking short (video model, lip-sync). Our take on Higgsfield Shorts Studio (no templates/motion references, ~10 s).
 const SHORT_FORMATS: Record<string, { setting: string; script: string }> = {
   "Talking head": { setting: "sitting in a bright room with soft window light, medium close-up selfie framing", script: "a strong hook in the first line, one useful point, then a short call to follow" },
@@ -540,6 +543,23 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
       (i) => ({ modelId: "nano-banana-2", params: { prompt: `A vertical 9:16 selfie-style frame of the person from image 1, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}, looking at the camera.${i.product ? " They hold the product from image 2: keep its shape, colors, logo and label text exactly." : ""} ${KEEP}`, start: i.start, end: i.product, aspect: "9:16", resolution: "1K" } }),
       (i, prev, notes) => animate(() => `Vertical talking-to-camera short, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}. The person says to camera: "${(notes ?? i.text ?? "").trim().replace(/"/g, "'")}". Natural lip-sync, expressive hands and face, casual real audio.`, 10)({ ...i, tier: i.tier === "draft" ? "standard" : i.tier }, prev),
     ] },
+  { id: "soul-cast", name: "Soul Cast", cat: "identity", badge: "NEW", out: "text", fanoutApp: "cast-sheet",
+    desc: "Invent an AI actor: pick an archetype and describe the genre, era and look. You get a character sheet (backstory, motivation, fear, flaw, strength) and a casting-sheet image with the same face from every angle.",
+    inputs: [], text: { label: "Genre, era and look", placeholder: "1970s crime thriller, a tired detective in his 50s, worn workwear" },
+    choice: { label: "Archetype", options: CAST_ARCHETYPES },
+    steps: [ask((i) => `You are a casting director for an AI film. Invent ONE fictional character. Archetype: ${i.choice ?? "Hero"}. Brief: ${i.text?.trim()}. Write in the same language as the brief. Reply in plain text in exactly this format, one item per line, no markdown:
+NAME: full name
+AGE: a number
+ARCHETYPE: the archetype
+BACKSTORY: 2-3 sentences
+MOTIVATION: one sentence
+FEAR: one sentence
+FLAW: one sentence
+STRENGTH: one sentence
+LOOK: one paragraph for an image model describing this person's face, skin, hair, build, age and outfit in concrete visual detail that fits the genre and era`)],
+    fanout: (i, notes) => [{ appId: "cast-sheet", label: "Casting sheet", input: { text: /LOOK:\s*([\s\S]+)/i.exec(notes ?? "")?.[1]?.trim() || (i.text ?? ""), tier: i.tier } }] },
+  { id: "cast-sheet", name: "Casting sheet", cat: "identity", out: "image", hidden: true, desc: "One casting sheet.", inputs: [], text: { label: "Look", placeholder: "" },
+    steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A professional character casting sheet of ONE fictional actor on a plain neutral grey background: a large head-and-shoulders portrait on the left and three full-body views (front, side, back) on the right. The exact same person and outfit in every view, natural skin texture, realistic photographic look, no text or labels. ${i.text ?? ""}`, aspect: "16:9", resolution: "2K" } })] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
