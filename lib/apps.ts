@@ -498,8 +498,8 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
     text: { label: "Shot", placeholder: "" },
     steps: (i) => i.start || i.product
       ? [(x) => ({ modelId: "nano-banana-2", params: { prompt: `${x.text} Vertical film still.${x.start ? " Feature the person from image 1; keep their face and likeness exactly the same." : ""}${x.product ? ` The product is ${x.start ? "image 2" : "image 1"}: keep its shape, colors, logo and label text exactly.` : ""}`, start: x.start ?? x.product, end: x.start ? x.product : undefined, aspect: "9:16", resolution: "1K" } }),
-         animate((x) => x.text)]
-      : [animate((x) => x.text)] },
+         animate((x) => x.text ?? "")]
+      : [animate((x) => x.text ?? "")] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
