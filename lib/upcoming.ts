@@ -42,6 +42,7 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
   "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
+  "/happy-wan": ["built", "HappyWan model (standard tier; Prime and 4K not wired)"],
   "/playable-intro": ["ignored", "Builds browser games and playable ads (code), not media; the ads are Enterprise-only"],
   "/arena": ["ignored", "Higgsfield's blind-vote video-model leaderboard; nothing to generate"],
   "/contests/arena": ["ignored", "Higgsfield's Prompt Battle contest (a competition run on their platform)"],

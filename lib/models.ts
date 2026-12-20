@@ -128,6 +128,31 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
+    id: "happywan", name: "HappyWan", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, defaultRes: "720p", // Kie price list; with reference videos the input seconds are billed too
+    desc: "Alibaba's newest: 2 to 45 second clips with synced sound, from text, first/last frames, or up to 50 reference images and 10 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 30, 45], aspects: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 50, refVideos: 10,
+    build: (p) => {
+      // Kie: first/last frame fields can't be mixed with reference_*_urls, so references win when present.
+      const refMode = hasRefs(p);
+      return {
+        model: "happywan/video",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          reference_task_type: "auto",
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
     id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (no reference video; with one the rate drops but input seconds are billed too)
     desc: "Kling's newest: clips up to 30 seconds with native audio from text, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
     durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
