@@ -42,6 +42,8 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
   "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
+  "/talents-intro": ["ignored", "Creator program (apply, pitch, funding); not a generator"],
+  "/canvas-intro": ["ignored", "Node-based collaborative workspace, a separate product; not a one-click generator"],
   "/musical-cards": ["built", "Musical Cards app (original song + cartoon card art; no automatic singing video, 20-120 s lengths or captions)"],
   "/soul-cast-intro": ["built", "Soul Cast app (archetype + brief to a character sheet and casting-sheet image; no saved cast or face lock)"],
   "/shorts-studio-intro": ["built", "Shorts Studio app (topic to a ~10 s AI-presenter short; no templates, motion references or 2-minute shorts)"],
