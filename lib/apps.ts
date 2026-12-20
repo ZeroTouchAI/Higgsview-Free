@@ -85,6 +85,15 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Musical Cards: details about someone -> song brief + card art brief (Gemini) -> original song (Suno V6) + cartoon card illustration (Nano Banana 3). Our take on Higgsfield Musical Cards; no automatic singing video (Kling Avatar bills per second of audio and a song can run minutes).
+const CARD_GENRES = ["Pop", "Rock", "Country", "Folk", "Hip-hop", "R&B / Soul", "Jazz", "Reggae", "Latin", "Disco", "Electronic dance", "Acoustic ballad", "Gospel"];
+const cardParts = (notes: string | undefined, i: AppInput) => {
+  const t = notes ?? "";
+  const song = /SONG:\s*([\s\S]*?)\s*(?:ART:|CARD:|$)/i.exec(t)?.[1]?.trim() || `A ${(i.choice ?? "pop").toLowerCase()} song: ${i.text ?? ""}`;
+  const art = /ART:\s*([\s\S]*?)\s*(?:CARD:|$)/i.exec(t)?.[1]?.trim() || `A festive cartoon greeting card for: ${i.text ?? ""}`;
+  return { song: song.slice(0, 480), art };
+};
+
 // Soul Cast: archetype + brief -> character sheet text (Gemini) + a casting-sheet image (Nano Banana 3). Our take on Higgsfield Soul Cast (no saved cast, no $5 face lock).
 const CAST_ARCHETYPES = ["Hero", "Everyman", "Rebel", "Innocent", "Caregiver", "Explorer", "Lover", "Creator", "Jester", "Sage", "Magician", "Ruler"];
 
@@ -560,6 +569,27 @@ LOOK: one paragraph for an image model describing this person's face, skin, hair
     fanout: (i, notes) => [{ appId: "cast-sheet", label: "Casting sheet", input: { text: /LOOK:\s*([\s\S]+)/i.exec(notes ?? "")?.[1]?.trim() || (i.text ?? ""), tier: i.tier } }] },
   { id: "cast-sheet", name: "Casting sheet", cat: "identity", out: "image", hidden: true, desc: "One casting sheet.", inputs: [], text: { label: "Look", placeholder: "" },
     steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A professional character casting sheet of ONE fictional actor on a plain neutral grey background: a large head-and-shoulders portrait on the left and three full-body views (front, side, back) on the right. The exact same person and outfit in every view, natural skin texture, realistic photographic look, no text or labels. ${i.text ?? ""}`, aspect: "16:9", resolution: "2K" } })] },
+  { id: "musical-cards", name: "Musical Cards", cat: "studio", badge: "NEW", out: "text", fanoutApp: "card-song",
+    desc: "A song and a cartoon card made for someone: AI writes an original song about them from a few details (13 genres, any language) and draws the card. To make the card sing, open Lipsync Studio with the card art and the song.",
+    inputs: [], optional: [["start", "Photo of the person (optional)"]],
+    text: { label: "Who is it for? Occasion, tone and a few facts", placeholder: "Birthday for my dad Mike, funny tone: he turns 60, is always working on his novel, loves fishing and terrible puns" },
+    choice: { label: "Music genre", options: CARD_GENRES },
+    steps: [ask((i) => `You make personalized musical greeting cards. Details: ${i.text?.trim()}. Genre: ${i.choice ?? "Pop"}.
+Reply in exactly this format, one item per line, no markdown:
+CARD: a short title for the card, in the language of the details
+SONG: a description for a music generator, in English, at most 380 characters: the genre, the mood or tone the details suggest (warm, funny, roast or romantic), the occasion, the person's name and the personal details to turn into lyrics, that the chorus repeats their name, and that the song is sung in the language the details are written in
+ART: one sentence describing a cute cartoon greeting-card illustration for this person and occasion (characters, setting, colors), with no text in the image`)],
+    fanout: (i, notes) => {
+      const p = cardParts(notes, i);
+      return [
+        { appId: "card-song", label: "Song", input: { text: p.song, tier: i.tier } },
+        { appId: "card-art", label: "Card art", input: { text: p.art, start: i.start, tier: i.tier } },
+      ];
+    } },
+  { id: "card-song", name: "Card song", cat: "studio", out: "audio", hidden: true, desc: "The song for a musical card.", inputs: [], text: { label: "Song description", placeholder: "" },
+    steps: [(i) => ({ modelId: "suno-music", params: { prompt: i.text ?? "", resolution: "With vocals" } })] },
+  { id: "card-art", name: "Card art", cat: "studio", out: "image", hidden: true, desc: "The illustration for a musical card.", inputs: [], optional: [["start", "Photo"]], text: { label: "Card illustration", placeholder: "" },
+    steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A cute vertical greeting card illustration in a warm 3D cartoon style with bright festive colors: ${i.text ?? ""}.${i.start ? " The main character is a cartoon version of the person in image 1, with recognizable hair, face shape and skin tone." : ""} No text or lettering anywhere in the image.`, start: i.start, aspect: "9:16", resolution: "1K" } })] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
