@@ -85,6 +85,15 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Faceless Studio: topic -> script + 5 illustrated scenes + narration, by channel type. Our take on Higgsfield Faceless Studio (no saved channels, ~25 s not 5 min).
+const FACELESS: Record<string, { look: string; voice: string; tone: string }> = {
+  "Education (clear explainer)": { look: "Flat 2D vector explainer animation, clean shapes, consistent characters and a simple limited color palette", voice: "Charon (informative)", tone: "a clear, friendly teacher" },
+  "History (documentary)": { look: "Painterly historical illustration in muted earthy tones, documentary feel, dramatic lighting", voice: "Orus (firm)", tone: "a serious documentary narrator" },
+  "Kids (cartoon)": { look: "Bright playful 2D cartoon animation, rounded friendly characters, saturated colors", voice: "Leda (youthful)", tone: "cheerful and simple, written for children" },
+  "Storytelling (storybook)": { look: "Storybook illustration with soft watercolor textures, warm light and whimsical characters", voice: "Sulafat (warm)", tone: "a warm storyteller reading at bedtime" },
+  "Reference (how it works)": { look: "Clean infographic-style 2D animation with diagrams, labeled shapes and smooth transitions", voice: "Achird (friendly)", tone: "calm, precise and friendly" },
+};
+
 // Drama Ads: product + idea -> 4-scene story ad (hook, conflict, turning point, payoff). Our take on Higgsfield Drama Ads / Ads Studio micro drama.
 const DRAMA_STYLES: Record<string, string> = {
   "Micro drama (live action)": "Live-action micro-drama shot like a film, natural performances, shallow depth of field.",
@@ -500,6 +509,19 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
       ? [(x) => ({ modelId: "nano-banana-2", params: { prompt: `${x.text} Vertical film still.${x.start ? " Feature the person from image 1; keep their face and likeness exactly the same." : ""}${x.product ? ` The product is ${x.start ? "image 2" : "image 1"}: keep its shape, colors, logo and label text exactly.` : ""}`, start: x.start ?? x.product, end: x.start ? x.product : undefined, aspect: "9:16", resolution: "1K" } }),
          animate((x) => x.text ?? "")]
       : [animate((x) => x.text ?? "")] },
+  { id: "faceless-studio", name: "Faceless Studio", cat: "smart", badge: "NEW", out: "text",
+    desc: "Give a topic, get a faceless video: AI writes the script, draws and animates five scenes in your channel type's style and records the narration. Then Join them.",
+    inputs: [], text: { label: "Video topic", placeholder: "Why the Roman Empire really fell" },
+    choice: { label: "Channel type", options: Object.keys(FACELESS) },
+    steps: [ask((i) => `You write scripts for faceless YouTube videos. Topic: ${i.text?.trim()}. Channel type: ${i.choice ?? "Education (clear explainer)"}; tone: ${(FACELESS[i.choice ?? ""] ?? Object.values(FACELESS)[0]).tone}. Write about 60 words of narration with a strong hook in the first sentence, plain spoken language and no stage directions, split across exactly 5 scenes in order. Reply with JSON only: {"title":"...","narration":"the full narration","scenes":["visual description of scene 1","scene 2","scene 3","scene 4","scene 5"]}. Use the same characters, setting and style in every scene. Write in the same language as the topic.`)],
+    fanout: (i, notes) => {
+      const j = jsonOf(notes);
+      const f = FACELESS[i.choice ?? ""] ?? Object.values(FACELESS)[0];
+      return [
+        ...(Array.isArray(j.scenes) ? j.scenes : []).slice(0, 5).map(str).map((shot, n) => ({ appId: "scene-shot", input: { text: `${f.look}: ${shot}`, tier: i.tier, aspect: "16:9" }, label: `Scene ${n + 1}` })),
+        { appId: "narration", input: { text: str(j.narration) || (i.text ?? ""), choice: f.voice }, label: "Voiceover" },
+      ];
+    } },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
