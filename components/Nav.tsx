@@ -47,6 +47,7 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
       ["Anime Video", "/apps/anime-video", "Photo or footage into anime", "NEW"],
       ["Isekai", "/apps/isekai", "You, starring in a cartoon story", "NEW"],
       ["Drama Ads", "/apps/drama-ads", "Product ads told as a story", "NEW"],
+      ["Short Drama", "/apps/short-drama", "A premise into one episode", "NEW"],
       ["Faceless Studio", "/apps/faceless-studio", "Topic to narrated video", "NEW"],
       ["Shorts Studio", "/apps/shorts-studio", "Your AI presenter, topic to short", "NEW"],
       ["Musical Cards", "/apps/musical-cards", "A song and card made for someone", "NEW"],

@@ -85,6 +85,17 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Short Drama: premise or script -> ONE 5-shot vertical episode (Gemini) -> 5 clips via the hidden drama-scene app. Our take on Higgsfield Short Drama (no cast/world sheets, no multi-episode series, no script-file upload or export).
+const SERIES_GENRES: Record<string, string> = {
+  "Romance": "Glossy romantic drama look, warm tones, soft close-ups.",
+  "Thriller": "Tense thriller look, cool desaturated colors, low-key lighting, handheld camera.",
+  "Family drama": "Naturalistic family drama look, warm indoor light, intimate framing.",
+  "Revenge": "Sleek revenge drama look, high contrast, dark luxury interiors, sharp close-ups.",
+  "Fantasy": "Cinematic fantasy drama look, rich colors, magical atmosphere, epic wide shots.",
+  "Comedy": "Bright comedic look, punchy colors, expressive reactions, snappy framing.",
+};
+const SERIES_BEATS = ["Hook", "Build", "Conflict", "Twist", "Cliffhanger"];
+
 // Musical Cards: details about someone -> song brief + card art brief (Gemini) -> original song (Suno V6) + cartoon card illustration (Nano Banana 3). Our take on Higgsfield Musical Cards; no automatic singing video (Kling Avatar bills per second of audio and a song can run minutes).
 const CARD_GENRES = ["Pop", "Rock", "Country", "Folk", "Hip-hop", "R&B / Soul", "Jazz", "Reggae", "Latin", "Disco", "Electronic dance", "Acoustic ballad", "Gospel"];
 const cardParts = (notes: string | undefined, i: AppInput) => {
@@ -590,6 +601,21 @@ ART: one sentence describing a cute cartoon greeting-card illustration for this 
     steps: [(i) => ({ modelId: "suno-music", params: { prompt: i.text ?? "", resolution: "With vocals" } })] },
   { id: "card-art", name: "Card art", cat: "studio", out: "image", hidden: true, desc: "The illustration for a musical card.", inputs: [], optional: [["start", "Photo"]], text: { label: "Card illustration", placeholder: "" },
     steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A cute vertical greeting card illustration in a warm 3D cartoon style with bright festive colors: ${i.text ?? ""}.${i.start ? " The main character is a cartoon version of the person in image 1, with recognizable hair, face shape and skin tone." : ""} No text or lettering anywhere in the image.`, start: i.start, aspect: "9:16", resolution: "1K" } })] },
+  { id: "short-drama", name: "Short Drama", cat: "studio", badge: "NEW", out: "text", fanoutApp: "drama-scene",
+    desc: "Turn a premise or a pasted script into one vertical micro-drama episode: five shots with spoken dialogue and a cliffhanger. Add a photo of your lead so the same face carries through every shot. Then Join the clips.",
+    inputs: [], optional: [["start", "Photo of your lead (recommended)"]],
+    text: { label: "Premise or script", placeholder: "A nurse discovers her new patient is the husband she was told died ten years ago" },
+    choice: { label: "Genre", options: Object.keys(SERIES_GENRES) },
+    steps: [ask((i) => `You are a micro-drama showrunner. Genre: ${i.choice ?? "Romance"}. Premise or script: ${i.text?.trim()}
+Write ONE vertical episode of exactly 5 shots in this order: hook (immediate intrigue), build, conflict, twist, cliffhanger (ends on a shocking reveal or an unanswered question). If the text is a script, adapt its most dramatic moment. Reply with JSON only: {"title":"episode title","character":"one sentence describing the lead's age, face, hair and outfit, worded the same way every time","scenes":[{"shot":"1-2 sentences: framing, action and setting","line":"one short spoken line, max 12 words, or empty"}]}. Write titles and spoken lines in the same language as the premise.${i.start ? " The lead is the person in the attached photo; describe their look from it." : ""}`, (i) => ({ start: i.start }))],
+    fanout: (i, notes) => {
+      const j = jsonOf(notes);
+      const g = SERIES_GENRES[i.choice ?? ""] ?? SERIES_GENRES["Romance"];
+      return (Array.isArray(j.scenes) ? (j.scenes as Record<string, unknown>[]) : []).slice(0, 5).map((sc, n) => ({
+        appId: "drama-scene", label: SERIES_BEATS[n] ?? `Shot ${n + 1}`,
+        input: { text: `Live-action vertical micro-drama. ${g} The lead: ${str(j.character) || "the main character"}. ${str(sc.shot)}${str(sc.line) ? ` Dialogue: "${str(sc.line)}"` : ""}`, start: i.start, tier: i.tier, aspect: "9:16" },
+      }));
+    } },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
