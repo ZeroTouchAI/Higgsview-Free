@@ -85,6 +85,16 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Drama Ads: product + idea -> 4-scene story ad (hook, conflict, turning point, payoff). Our take on Higgsfield Drama Ads / Ads Studio micro drama.
+const DRAMA_STYLES: Record<string, string> = {
+  "Micro drama (live action)": "Live-action micro-drama shot like a film, natural performances, shallow depth of field.",
+  "Cinematic story": "Premium cinematic commercial look, dramatic lighting, anamorphic lens feel.",
+  "Cartoon story": "3D cartoon animation look, expressive characters, bright saturated colors.",
+  "Claymation story": "Claymation stop-motion look with handmade clay textures.",
+  "Crochet story": "Handmade crochet and felt look with visible yarn textures and soft lighting.",
+};
+const DRAMA_BEATS = ["Hook", "Conflict", "Turning point", "Payoff"];
+
 // Mangaka: idea -> 6-panel script (Gemini) -> one finished, lettered page (Nano Banana 3). Our take on Higgsfield Mangaka (no multi-chapter agent).
 const MANGA_STYLES: Record<string, string> = {
   "Black & white manga": "a black-and-white manga page: crisp ink linework, screentone shading, dramatic paneling, no color",
@@ -474,6 +484,22 @@ This is guidance for creators, not legal advice.`, (i) => ({ start: i.start, vid
 Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in the attached photo; describe their look from it." : ""}`, (i) => ({ start: i.start })),
       (i, _prev, notes) => ({ modelId: "nano-banana-3", params: { prompt: mangaPrompt(i, notes), start: i.start, aspect: i.choice === "Webtoon (vertical)" ? "9:16" : "3:4", resolution: "2K" } }),
     ] },
+  { id: "drama-ads", name: "Drama Ads", cat: "ads", badge: "NEW", out: "text", fanoutApp: "drama-scene",
+    desc: "Turn a product into a short story ad: a hook, a problem, a twist and the product saving the day. AI writes four scenes and makes each one. Then Join them.",
+    inputs: [["product", "Your product photo"]], optional: [["start", "Actor / main character (optional)"]],
+    text: { label: "Story idea (optional)", placeholder: "A runner whose shoes keep falling apart on race day", optional: true },
+    choice: { label: "Style", options: Object.keys(DRAMA_STYLES) },
+    steps: [ask((i) => `You write micro-drama video ads. Look at the attached product photo. ${i.text?.trim() ? `Story idea: ${i.text.trim()}.` : "Invent a fitting story."} Write exactly 4 vertical scenes in this order: 1 hook (a moment of tension or a problem), 2 conflict (it gets worse), 3 turning point (the product enters), 4 payoff (the product saves the day, ending on the product). Use the same characters and setting in every scene and describe them the same way each time. Reply with JSON only: {"title":"...","scenes":[{"shot":"1-2 sentence visual description with camera direction","line":"one short spoken line, max 12 words, or empty","product":true or false (is the product clearly in frame)}]}. Write spoken lines in the same language as the story idea.`, (i) => ({ start: i.product }))],
+    fanout: (i, notes) => (Array.isArray(jsonOf(notes).scenes) ? (jsonOf(notes).scenes as Record<string, unknown>[]) : []).slice(0, 4).map((sc, n) => ({
+      appId: "drama-scene", label: DRAMA_BEATS[n] ?? `Scene ${n + 1}`,
+      input: { text: `${DRAMA_STYLES[i.choice ?? ""] ?? DRAMA_STYLES["Micro drama (live action)"]} ${str(sc.shot)}${str(sc.line) ? ` Dialogue: "${str(sc.line)}"` : ""}`, start: i.start, product: sc.product === true ? i.product : undefined, tier: i.tier, aspect: "9:16" },
+    })) },
+  { id: "drama-scene", name: "Drama scene", cat: "ads", out: "video", hidden: true, desc: "One scene of a drama ad.", inputs: [], optional: [["start", "Actor"], ["product", "Product"]],
+    text: { label: "Shot", placeholder: "" },
+    steps: (i) => i.start || i.product
+      ? [(x) => ({ modelId: "nano-banana-2", params: { prompt: `${x.text} Vertical film still.${x.start ? " Feature the person from image 1; keep their face and likeness exactly the same." : ""}${x.product ? ` The product is ${x.start ? "image 2" : "image 1"}: keep its shape, colors, logo and label text exactly.` : ""}`, start: x.start ?? x.product, end: x.start ? x.product : undefined, aspect: "9:16", resolution: "1K" } }),
+         animate((x) => x.text)]
+      : [animate((x) => x.text)] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
