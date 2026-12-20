@@ -85,6 +85,15 @@ const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
 const grid = (what: string) => `Create a single image laid out as a clean 3x3 grid (contact sheet) of 9 panels: ${what}. Same subject, same identity, consistent lighting and style in every panel.`;
 
+// Shorts Studio: topic -> spoken script (Gemini) -> presenter frame (Nano Banana 2) -> talking short (video model, lip-sync). Our take on Higgsfield Shorts Studio (no templates/motion references, ~10 s).
+const SHORT_FORMATS: Record<string, { setting: string; script: string }> = {
+  "Talking head": { setting: "sitting in a bright room with soft window light, medium close-up selfie framing", script: "a strong hook in the first line, one useful point, then a short call to follow" },
+  "Product review": { setting: "standing by a clean shelf and holding the product up toward the camera", script: "an honest mini review: what it is, the best thing about it, and who it is for" },
+  "Unboxing reaction": { setting: "at a tidy desk with the product in hand, excited surprised expression", script: "an excited first reaction to the product, in short punchy sentences" },
+  "Quick tutorial": { setting: "standing at a bright counter, gesturing as if teaching, product or tool in hand", script: "one quick how-to tip in three short steps" },
+  "Hot take": { setting: "walking outdoors in handheld selfie style with a confident expression", script: "one bold opinion that makes people want to comment" },
+};
+
 // Faceless Studio: topic -> script + 5 illustrated scenes + narration, by channel type. Our take on Higgsfield Faceless Studio (no saved channels, ~25 s not 5 min).
 const FACELESS: Record<string, { look: string; voice: string; tone: string }> = {
   "Education (clear explainer)": { look: "Flat 2D vector explainer animation, clean shapes, consistent characters and a simple limited color palette", voice: "Charon (informative)", tone: "a clear, friendly teacher" },
@@ -522,6 +531,15 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
         { appId: "narration", input: { text: str(j.narration) || (i.text ?? ""), choice: f.voice }, label: "Voiceover" },
       ];
     } },
+  { id: "shorts-studio", name: "Shorts Studio", cat: "studio", badge: "NEW", out: "video", desc: "Your AI presenter makes a short for you: AI writes the script from your topic, then your photo (holding your product, if you add one) speaks it to camera with lip-sync.",
+    inputs: [["start", "Presenter photo (clear face)"]], optional: [["product", "Product photo (optional)"]],
+    text: { label: "Topic / idea", placeholder: "Why this serum is the only one I still use" },
+    choice: { label: "Format", options: Object.keys(SHORT_FORMATS) },
+    steps: [
+      ask((i) => `Write the spoken script for a vertical social short of about 10 seconds, at most 28 words, said by one person to camera. Format: ${i.choice ?? "Talking head"}: ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).script}. Topic: ${i.text?.trim()}. Write in the same language as the topic. Reply with ONLY the words to be spoken: no quotes, labels, emojis or stage directions.`, (i) => ({ start: i.product })),
+      (i) => ({ modelId: "nano-banana-2", params: { prompt: `A vertical 9:16 selfie-style frame of the person from image 1, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}, looking at the camera.${i.product ? " They hold the product from image 2: keep its shape, colors, logo and label text exactly." : ""} ${KEEP}`, start: i.start, end: i.product, aspect: "9:16", resolution: "1K" } }),
+      (i, prev, notes) => animate(() => `Vertical talking-to-camera short, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}. The person says to camera: "${(notes ?? i.text ?? "").trim().replace(/"/g, "'")}". Natural lip-sync, expressive hands and face, casual real audio.`, 10)({ ...i, tier: i.tier === "draft" ? "standard" : i.tier }, prev),
+    ] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
