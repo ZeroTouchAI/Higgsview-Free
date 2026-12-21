@@ -178,12 +178,27 @@ export const MODELS: Model[] = [
     },
   },
   {
-    id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (no reference video; with one the rate drops but input seconds are billed too)
-    desc: "Kling's newest: clips up to 30 seconds with native audio from text, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (same for reference and keyframe modes; no reference video; with one the rate drops but input seconds are billed too). HDR is not offered.
+    desc: "Kling's newest: clips up to 30 seconds with native audio from text, a first (and last) frame, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
     durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
-    frames: "none", refs: 10, refVideos: 5,
+    frames: "start-end", refs: 10, refVideos: 5,
     build: (p) => {
       const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // First/last frame mode (kling-4.0/keyframe-to-video) when frames are given and there are no references. References win otherwise.
+      if (!images.length && !videos.length && p.start) {
+        const lead = [/@first_frame/.test(p.prompt) ? "" : "start from @first_frame", p.end && !/@last_frame/.test(p.prompt) ? "end on @last_frame" : ""].filter(Boolean).join(", ");
+        return {
+          model: "kling-4.0/keyframe-to-video",
+          input: {
+            prompt: lead ? `${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${p.prompt}` : p.prompt,
+            duration: p.duration,
+            resolution: p.resolution,
+            dynamic_range: "sdr",
+            first_frame_url: p.start,
+            last_frame_url: p.end,
+          },
+        };
+      }
       // Higgsview says "image 1"; Kling wants "@image_1". Any reference the prompt doesn't mention is listed at the end.
       let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1").replace(/\bvideo\s*(\d+)\b/gi, "@video_$1");
       const missing = [...images.map((_, i) => `@image_${i + 1}`), ...videos.map((_, i) => `@video_${i + 1}`)].filter((t) => !prompt.includes(t));
