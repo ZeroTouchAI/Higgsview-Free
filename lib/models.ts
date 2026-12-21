@@ -128,6 +128,31 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
+    id: "muse-video-2", name: "Muse Video 2", badge: "NEW", mode: "create", tier: "budget", usdPerSec: { "720p": 0.03 }, defaultRes: "720p", // Kie: 6 credits = $0.03 per generated second (Meta's own list price is $0.08)
+    desc: "Meta's video model: 4 to 30 second 720p clips with dialogue, music and sound effects, from text, up to 20 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference (for a first frame: \"use image 1 as the first frame\").",
+    durations: [5, 10, 15, 20, 30], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"], resolutions: ["720p"],
+    frames: "none", refs: 20, refVideos: 5,
+    build: (p) => {
+      const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // Kie wants case-sensitive @Image1 / @Video1, numbered in array order. Unmentioned references are listed at the end.
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@Image$1").replace(/\bvideo\s*(\d+)\b/gi, "@Video$1");
+      const missing = [...images.map((_, i) => `@Image${i + 1}`), ...videos.map((_, i) => `@Video${i + 1}`)].filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      // Kie rejects aspect_ratio / images / watermark for this model: the field is called `ratio`.
+      return {
+        model: "muse/video-2-0",
+        input: {
+          prompt,
+          ratio: p.aspect,
+          duration: p.duration,
+          resolution: "720p",
+          reference_images: images.length ? images : undefined,
+          reference_videos: videos.length ? videos : undefined,
+        },
+      };
+    },
+  },
+  {
     id: "happywan", name: "HappyWan", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, defaultRes: "720p", // Kie price list; with reference videos the input seconds are billed too
     desc: "Alibaba's newest: 2 to 45 second clips with synced sound, from text, first/last frames, or up to 50 reference images and 10 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
     durations: [5, 10, 15, 30, 45], aspects: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "720p", "1080p"], audio: true,

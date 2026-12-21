@@ -59,7 +59,7 @@ const KNOWN: Record<string, [Status, string]> = {
   "/kling/4": ["built", "Kling 4.0 model"], "/kling-4-0-intro": ["built", "Kling 4.0 model"],
   "/nano-banana/3": ["built", "Nano Banana 3 model"], "/kling/4-5": ["built", "Kling 4.5 Preview model"], "/kling": ["built", "Kling 3.0 + 4.5 Preview models"], "/kling/3": ["built", "Kling 3.0 model"],
   "/wan": ["built", "Wan 2.6 + 2.7 models"], "/nano-banana-intro": ["built", "Nano Banana 2 / 2.1 / 3 / Pro models"],
-  "/meta-muse/video-2": ["ignored", "Not available on Kie.ai"], "/meta-muse/image-2": ["ignored", "Not available on Kie.ai"], "/magi-2-intro": ["ignored", "Not available on Kie.ai"],
+  "/meta-muse/video-2": ["built", "Muse Video 2 model"], "/meta-muse/image-2": ["ignored", "Not in Kie.ai's model catalog (Muse Video 2.0 is, Muse Image 2 is not)"], "/magi-2-intro": ["ignored", "Not available on Kie.ai"],
   "/chat-intro": ["ignored", "Shared projects, chat and calls; not media generation"], "/higgsfield-telegram-intro": ["ignored", "Higgsfield's own Telegram bot"], "/ai-filmmaking-workshop": ["ignored", "Training event, not a tool"],
   "/ai-anime-generator": ["built", "AI Anime Generator app"], "/ai-anime-video-generator": ["built", "AI Anime Video Generator app"], "/nano-banana-2-1-intro": ["built", "Nano Banana 2.1 model"],
   "/ideogram-4-5-intro": ["built", "Ideogram V3 model (4.5 isn't on Kie.ai yet)"],
