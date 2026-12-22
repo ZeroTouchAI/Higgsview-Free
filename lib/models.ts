@@ -128,6 +128,79 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
+    id: "wan-3", name: "Wan 3.0", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.04, "720p": 0.08, "1080p": 0.16 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (output + input), so the estimate is low when videos are used
+    desc: "Alibaba's newest Wan: 2 to 30 second clips with synced sound from text, first/last frames, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 10, refVideos: 5,
+    build: (p) => {
+      // Kie: first/last frame can't be mixed with reference_*_urls, so references win when present. References are written Image1 / Video1.
+      const refMode = hasRefs(p);
+      return {
+        model: "wan/3-0-video",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "wan-3-prime", name: "Wan 3.0 Prime", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "480p": 0.0612, "720p": 0.126, "1080p": 0.252 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (output + input), so the estimate is low when videos are used
+    desc: "The faster, higher-quality Wan 3.0 tier: 2 to 30 second clips with synced sound from text, first/last frames, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 10, refVideos: 5,
+    build: (p) => {
+      // Kie: first/last frame can't be mixed with reference_*_urls, so references win when present. References are written Image1 / Video1.
+      const refMode = hasRefs(p);
+      return {
+        model: "wan/3-0-video-prime",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "happywan-prime", name: "HappyWan Prime", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (480p $0.0408, 720p $0.084, 1080p $0.168, 4K $0.31 per input second)
+    desc: "The higher-quality HappyWan tier: 2 to 45 second clips with synced sound, up to 4K (HEVC), from text, first/last frames, or up to 50 reference images and 10 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 30, 45], aspects: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "720p", "1080p", "4k"], audio: true,
+    frames: "start-end", refs: 50, refVideos: 10,
+    build: (p) => {
+      const refMode = hasRefs(p);
+      return {
+        model: "happywan/video-prime",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          reference_task_type: "auto",
+          resolution: p.resolution.toUpperCase(),
+          dynamic_range: "sdr",
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
     id: "muse-video-2", name: "Muse Video 2", badge: "NEW", mode: "create", tier: "budget", usdPerSec: { "720p": 0.03 }, defaultRes: "720p", // Kie: 6 credits = $0.03 per generated second (Meta's own list price is $0.08)
     desc: "Meta's video model: 4 to 30 second 720p clips with dialogue, music and sound effects, from text, up to 20 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference (for a first frame: \"use image 1 as the first frame\").",
     durations: [5, 10, 15, 20, 30], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"], resolutions: ["720p"],
@@ -556,6 +629,38 @@ export const MODELS: Model[] = [
       model: "nano-banana-2",
       input: { prompt: p.prompt, image_input: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution, output_format: "png" },
     }),
+  },
+  {
+    id: "seedream-5-5", name: "Seedream 5.5", badge: "NEW", mode: "image", tier: "standard", usdFlat: { "1K": 0.018, "1.5K": 0.018, "2K": 0.0315, "3K": 0.071 }, defaultRes: "2K", // Kie price list; editing also bills $0.0072 per input image
+    desc: "ByteDance's newest image model: text-to-image and editing with up to 10 reference images, up to 3K (about 8 megapixel) output.",
+    durations: [], aspects: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"], resolutions: ["1K", "1.5K", "2K", "3K"],
+    frames: "start", refs: 9,
+    build: (p) => imgs(p).length
+      ? { model: "seedream/5-5-image-to-image", input: { prompt: p.prompt, image_urls: imgs(p), aspect_ratio: p.aspect, size: p.resolution } }
+      : { model: "seedream/5-5-text-to-image", input: { prompt: p.prompt, aspect_ratio: p.aspect, size: p.resolution } },
+  },
+  {
+    id: "kling-image-4", name: "Kling Image 4.0", badge: "NEW", mode: "image", tier: "standard", usdFlat: { "2k": 0.0565, "4k": 0.085, "8k": 0.1415 }, defaultRes: "2k", // Kie price list; each reference image adds $0.0025
+    desc: "Kling's image model with native 2K, 4K and 8K output. Add up to 10 reference images and write \"image 1\" / \"image 2\" in the prompt to point at them.",
+    durations: [], aspects: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"], resolutions: ["2k", "4k", "8k"],
+    frames: "start", refs: 9,
+    build: (p) => {
+      const images = imgs(p);
+      // Kie wants @image_1 ... in array order; any reference the prompt doesn't mention is listed at the end.
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1");
+      const missing = images.map((_, i) => `@image_${i + 1}`).filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      return { model: "kling-4-0/image", input: { prompt, image_urls: images.length ? images : undefined, resolution: p.resolution, aspect_ratio: p.aspect } };
+    },
+  },
+  {
+    id: "flux-3-klein", name: "FLUX.3 Klein", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.008, "2K": 0.0125, "4K": 0.0325 }, defaultRes: "1K",
+    desc: "Black Forest Labs' fast, very low-cost image model with editing from up to 10 reference images.",
+    durations: [], aspects: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "9:21"], resolutions: ["1K", "2K", "4K"],
+    frames: "start", refs: 9,
+    build: (p) => imgs(p).length
+      ? { model: "flux-3/klein-edit-image", input: { prompt: p.prompt, image_urls: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution } }
+      : { model: "flux-3/klein-text-to-image", input: { prompt: p.prompt, aspect_ratio: p.aspect, resolution: p.resolution } },
   },
   {
     id: "nano-banana-3", name: "Nano Banana 3", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.02, "2K": 0.03, "4K": 0.045, "8K": 0.09 }, defaultRes: "1K",
