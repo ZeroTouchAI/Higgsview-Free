@@ -128,12 +128,187 @@ export const MODELS: Model[] = [
     desc: "Cheapest video model: about $0.10 for a 5s 480p clip. Best for drafts.",
   }),
   {
-    id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (no reference video; with one the rate drops but input seconds are billed too)
-    desc: "Kling's newest: clips up to 30 seconds with native audio from text, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
-    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
-    frames: "none", refs: 10, refVideos: 5,
+    id: "wan-3", name: "Wan 3.0", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.04, "720p": 0.08, "1080p": 0.16 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (output + input), so the estimate is low when videos are used
+    desc: "Alibaba's newest Wan: 2 to 30 second clips with synced sound from text, first/last frames, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 10, refVideos: 5,
+    build: (p) => {
+      // Kie: first/last frame can't be mixed with reference_*_urls, so references win when present. References are written Image1 / Video1.
+      const refMode = hasRefs(p);
+      return {
+        model: "wan/3-0-video",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "wan-3-prime", name: "Wan 3.0 Prime", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "480p": 0.0612, "720p": 0.126, "1080p": 0.252 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (output + input), so the estimate is low when videos are used
+    desc: "The faster, higher-quality Wan 3.0 tier: 2 to 30 second clips with synced sound from text, first/last frames, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 10, refVideos: 5,
+    build: (p) => {
+      // Kie: first/last frame can't be mixed with reference_*_urls, so references win when present. References are written Image1 / Video1.
+      const refMode = hasRefs(p);
+      return {
+        model: "wan/3-0-video-prime",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "happywan-prime", name: "HappyWan Prime", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "480p": 0.068, "720p": 0.14, "1080p": 0.28, "4k": 0.51 }, defaultRes: "720p", // Kie price list; reference-video seconds are billed too (480p $0.0408, 720p $0.084, 1080p $0.168, 4K $0.31 per input second)
+    desc: "The higher-quality HappyWan tier: 2 to 45 second clips with synced sound, up to 4K (HEVC), from text, first/last frames, or up to 50 reference images and 10 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 30, 45], aspects: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "720p", "1080p", "4k"], audio: true,
+    frames: "start-end", refs: 50, refVideos: 10,
+    build: (p) => {
+      const refMode = hasRefs(p);
+      return {
+        model: "happywan/video-prime",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          reference_task_type: "auto",
+          resolution: p.resolution.toUpperCase(),
+          dynamic_range: "sdr",
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "muse-video-2", name: "Muse Video 2", badge: "NEW", mode: "create", tier: "budget", usdPerSec: { "720p": 0.03 }, defaultRes: "720p", // Kie: 6 credits = $0.03 per generated second (Meta's own list price is $0.08)
+    desc: "Meta's video model: 4 to 30 second 720p clips with dialogue, music and sound effects, from text, up to 20 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference (for a first frame: \"use image 1 as the first frame\").",
+    durations: [5, 10, 15, 20, 30], aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "auto"], resolutions: ["720p"],
+    frames: "none", refs: 20, refVideos: 5,
     build: (p) => {
       const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // Kie wants case-sensitive @Image1 / @Video1, numbered in array order. Unmentioned references are listed at the end.
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@Image$1").replace(/\bvideo\s*(\d+)\b/gi, "@Video$1");
+      const missing = [...images.map((_, i) => `@Image${i + 1}`), ...videos.map((_, i) => `@Video${i + 1}`)].filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      // Kie rejects aspect_ratio / images / watermark for this model: the field is called `ratio`.
+      return {
+        model: "muse/video-2-0",
+        input: {
+          prompt,
+          ratio: p.aspect,
+          duration: p.duration,
+          resolution: "720p",
+          reference_images: images.length ? images : undefined,
+          reference_videos: videos.length ? videos : undefined,
+        },
+      };
+    },
+  },
+  {
+    id: "happywan", name: "HappyWan", badge: "NEW", mode: "create", tier: "standard", usdPerSec: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, defaultRes: "720p", // Kie price list; with reference videos the input seconds are billed too
+    desc: "Alibaba's newest: 2 to 45 second clips with synced sound, from text, first/last frames, or up to 50 reference images and 10 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 30, 45], aspects: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutions: ["480p", "720p", "1080p"], audio: true,
+    frames: "start-end", refs: 50, refVideos: 10,
+    build: (p) => {
+      // Kie: first/last frame fields can't be mixed with reference_*_urls, so references win when present.
+      const refMode = hasRefs(p);
+      return {
+        model: "happywan/video",
+        input: {
+          prompt: p.prompt.replace(/\bimage\s*(\d+)\b/gi, "Image$1").replace(/\bvideo\s*(\d+)\b/gi, "Video$1"),
+          first_frame_url: refMode ? undefined : p.start,
+          last_frame_url: refMode ? undefined : p.end,
+          reference_image_urls: refMode && p.refs?.length ? p.refs : undefined,
+          reference_video_urls: refMode && p.refVideos?.length ? p.refVideos : undefined,
+          reference_task_type: "auto",
+          resolution: p.resolution.toUpperCase(),
+          aspect_ratio: p.aspect,
+          duration: p.duration,
+          audio: p.audio,
+        },
+      };
+    },
+  },
+  {
+    id: "kling-4-flash", name: "Kling 4.0 Flash", badge: "NEW", mode: "create", tier: "budget", usdPerSec: { "720p": 0.085 }, defaultRes: "720p", // Kie: 17 credits/s; 11.3 credits/s ($0.0565) with a reference video, so the estimate is a little high then
+    desc: "Fast, low-cost Kling 4.0 drafts: 3 to 20 second 720p clips with native audio from text, a first frame, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference. No last frame (use Kling 4.0 for that).",
+    durations: [5, 10, 15, 20], aspects: ["auto", "16:9", "9:16", "1:1", "21:9", "4:3", "3:4"], resolutions: ["720p"],
+    frames: "start", refs: 10, refVideos: 5,
+    build: (p) => {
+      const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // A first frame (and no references) uses flash-keyframe-to-video. The output follows the image's shape, and Kie rejects last_frame/keyframes there, so none of those are sent.
+      if (!images.length && !videos.length && p.start) {
+        return {
+          model: "kling-4.0/flash-keyframe-to-video",
+          input: {
+            prompt: /@first_frame/.test(p.prompt) ? p.prompt : `Start from @first_frame. ${p.prompt}`,
+            first_frame_url: p.start,
+            duration: p.duration,
+            resolution: "720p",
+          },
+        };
+      }
+      // Text-only and references use flash-reference-to-video (aspect omitted = auto with references, 16:9 without).
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1").replace(/\bvideo\s*(\d+)\b/gi, "@video_$1");
+      const missing = [...images.map((_, i) => `@image_${i + 1}`), ...videos.map((_, i) => `@video_${i + 1}`)].filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      return {
+        model: "kling-4.0/flash-reference-to-video",
+        input: {
+          prompt,
+          duration: p.duration,
+          resolution: "720p",
+          aspect_ratio: p.aspect === "auto" ? undefined : p.aspect,
+          image_urls: images.length ? images : undefined,
+          video_urls: videos.length ? videos : undefined,
+          keep_original_sound: videos.length ? false : undefined,
+        },
+      };
+    },
+  },
+  {
+    id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (same for reference and keyframe modes; no reference video; with one the rate drops but input seconds are billed too). HDR is not offered.
+    desc: "Kling's newest: clips up to 30 seconds with native audio from text, a first (and last) frame, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
+    durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
+    frames: "start-end", refs: 10, refVideos: 5,
+    build: (p) => {
+      const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // First/last frame mode (kling-4.0/keyframe-to-video) when frames are given and there are no references. References win otherwise.
+      if (!images.length && !videos.length && p.start) {
+        const lead = [/@first_frame/.test(p.prompt) ? "" : "start from @first_frame", p.end && !/@last_frame/.test(p.prompt) ? "end on @last_frame" : ""].filter(Boolean).join(", ");
+        return {
+          model: "kling-4.0/keyframe-to-video",
+          input: {
+            prompt: lead ? `${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${p.prompt}` : p.prompt,
+            duration: p.duration,
+            resolution: p.resolution,
+            dynamic_range: "sdr",
+            first_frame_url: p.start,
+            last_frame_url: p.end,
+          },
+        };
+      }
       // Higgsview says "image 1"; Kling wants "@image_1". Any reference the prompt doesn't mention is listed at the end.
       let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1").replace(/\bvideo\s*(\d+)\b/gi, "@video_$1");
       const missing = [...images.map((_, i) => `@image_${i + 1}`), ...videos.map((_, i) => `@video_${i + 1}`)].filter((t) => !prompt.includes(t));
@@ -454,6 +629,38 @@ export const MODELS: Model[] = [
       model: "nano-banana-2",
       input: { prompt: p.prompt, image_input: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution, output_format: "png" },
     }),
+  },
+  {
+    id: "seedream-5-5", name: "Seedream 5.5", badge: "NEW", mode: "image", tier: "standard", usdFlat: { "1K": 0.018, "1.5K": 0.018, "2K": 0.0315, "3K": 0.071 }, defaultRes: "2K", // Kie price list; editing also bills $0.0072 per input image
+    desc: "ByteDance's newest image model: text-to-image and editing with up to 10 reference images, up to 3K (about 8 megapixel) output.",
+    durations: [], aspects: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"], resolutions: ["1K", "1.5K", "2K", "3K"],
+    frames: "start", refs: 9,
+    build: (p) => imgs(p).length
+      ? { model: "seedream/5-5-image-to-image", input: { prompt: p.prompt, image_urls: imgs(p), aspect_ratio: p.aspect, size: p.resolution } }
+      : { model: "seedream/5-5-text-to-image", input: { prompt: p.prompt, aspect_ratio: p.aspect, size: p.resolution } },
+  },
+  {
+    id: "kling-image-4", name: "Kling Image 4.0", badge: "NEW", mode: "image", tier: "standard", usdFlat: { "2k": 0.0565, "4k": 0.085, "8k": 0.1415 }, defaultRes: "2k", // Kie price list; each reference image adds $0.0025
+    desc: "Kling's image model with native 2K, 4K and 8K output. Add up to 10 reference images and write \"image 1\" / \"image 2\" in the prompt to point at them.",
+    durations: [], aspects: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"], resolutions: ["2k", "4k", "8k"],
+    frames: "start", refs: 9,
+    build: (p) => {
+      const images = imgs(p);
+      // Kie wants @image_1 ... in array order; any reference the prompt doesn't mention is listed at the end.
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1");
+      const missing = images.map((_, i) => `@image_${i + 1}`).filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      return { model: "kling-4-0/image", input: { prompt, image_urls: images.length ? images : undefined, resolution: p.resolution, aspect_ratio: p.aspect } };
+    },
+  },
+  {
+    id: "flux-3-klein", name: "FLUX.3 Klein", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.008, "2K": 0.0125, "4K": 0.0325 }, defaultRes: "1K",
+    desc: "Black Forest Labs' fast, very low-cost image model with editing from up to 10 reference images.",
+    durations: [], aspects: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "9:21"], resolutions: ["1K", "2K", "4K"],
+    frames: "start", refs: 9,
+    build: (p) => imgs(p).length
+      ? { model: "flux-3/klein-edit-image", input: { prompt: p.prompt, image_urls: imgs(p), aspect_ratio: p.aspect, resolution: p.resolution } }
+      : { model: "flux-3/klein-text-to-image", input: { prompt: p.prompt, aspect_ratio: p.aspect, resolution: p.resolution } },
   },
   {
     id: "nano-banana-3", name: "Nano Banana 3", badge: "NEW", mode: "image", tier: "budget", usdFlat: { "1K": 0.02, "2K": 0.03, "4K": 0.045, "8K": 0.09 }, defaultRes: "1K",
