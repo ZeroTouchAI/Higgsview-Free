@@ -178,6 +178,43 @@ export const MODELS: Model[] = [
     },
   },
   {
+    id: "kling-4-flash", name: "Kling 4.0 Flash", badge: "NEW", mode: "create", tier: "budget", usdPerSec: { "720p": 0.085 }, defaultRes: "720p", // Kie: 17 credits/s; 11.3 credits/s ($0.0565) with a reference video, so the estimate is a little high then
+    desc: "Fast, low-cost Kling 4.0 drafts: 3 to 20 second 720p clips with native audio from text, a first frame, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference. No last frame (use Kling 4.0 for that).",
+    durations: [5, 10, 15, 20], aspects: ["auto", "16:9", "9:16", "1:1", "21:9", "4:3", "3:4"], resolutions: ["720p"],
+    frames: "start", refs: 10, refVideos: 5,
+    build: (p) => {
+      const images = p.refs ?? [], videos = p.refVideos ?? [];
+      // A first frame (and no references) uses flash-keyframe-to-video. The output follows the image's shape, and Kie rejects last_frame/keyframes there, so none of those are sent.
+      if (!images.length && !videos.length && p.start) {
+        return {
+          model: "kling-4.0/flash-keyframe-to-video",
+          input: {
+            prompt: /@first_frame/.test(p.prompt) ? p.prompt : `Start from @first_frame. ${p.prompt}`,
+            first_frame_url: p.start,
+            duration: p.duration,
+            resolution: "720p",
+          },
+        };
+      }
+      // Text-only and references use flash-reference-to-video (aspect omitted = auto with references, 16:9 without).
+      let prompt = p.prompt.replace(/\bimage\s*(\d+)\b/gi, "@image_$1").replace(/\bvideo\s*(\d+)\b/gi, "@video_$1");
+      const missing = [...images.map((_, i) => `@image_${i + 1}`), ...videos.map((_, i) => `@video_${i + 1}`)].filter((t) => !prompt.includes(t));
+      if (missing.length) prompt = `${prompt} References: ${missing.join(", ")}.`.trim();
+      return {
+        model: "kling-4.0/flash-reference-to-video",
+        input: {
+          prompt,
+          duration: p.duration,
+          resolution: "720p",
+          aspect_ratio: p.aspect === "auto" ? undefined : p.aspect,
+          image_urls: images.length ? images : undefined,
+          video_urls: videos.length ? videos : undefined,
+          keep_original_sound: videos.length ? false : undefined,
+        },
+      };
+    },
+  },
+  {
     id: "kling-4", name: "Kling 4.0", badge: "NEW", mode: "create", tier: "premium", usdPerSec: { "720p": 0.1425, "1080p": 0.2125, "4k": 0.495 }, defaultRes: "720p", // Kie price list (same for reference and keyframe modes; no reference video; with one the rate drops but input seconds are billed too). HDR is not offered.
     desc: "Kling's newest: clips up to 30 seconds with native audio from text, a first (and last) frame, up to 10 reference images and 5 reference videos. Write \"image 1\" / \"video 1\" in the prompt to point at a reference.",
     durations: [5, 10, 15, 20, 30], aspects: ["adaptive", "16:9", "9:16", "1:1"], resolutions: ["720p", "1080p", "4k"],
