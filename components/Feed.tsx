@@ -30,7 +30,7 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
   return (
     <>
     {viewing && <Viewer item={viewing} onClose={() => setViewing(undefined)} />}
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1640px]:grid-cols-3">
       {items.map((i) => (
         <figure key={i.id} className="flex flex-col overflow-hidden rounded-xl bg-panel">
           <div className="relative grid aspect-video place-items-center overflow-hidden bg-black">
@@ -164,7 +164,7 @@ const GREEN = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51
 const PINK = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#F920D1_0%,#ED1572_100%)]";
 const BLUE = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#22D3EE_0%,#1f3f99_100%)]"; // dark blue with a cyan glow (matches PINK)
 const GOLD = "bg-[linear-gradient(180deg,#F6A43C_0%,#D97A1E_100%)] text-black"; // orange-gold: Regenerate costs money
-const ACTION = "rounded-md px-2 py-1 font-semibold transition hover:brightness-110 disabled:opacity-60";
+const ACTION = "rounded-md px-1.5 py-1 font-semibold transition hover:brightness-110 disabled:opacity-60";
 
 function CopyButton({ text, title, label = "⧉ Copy", className = "shrink-0 rounded bg-chip px-2 py-1 hover:text-fg" }: { text: string; title?: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
