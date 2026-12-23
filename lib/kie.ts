@@ -23,11 +23,11 @@ export async function kie(path: string, init: RequestInit = {}) {
   return json.data;
 }
 
-// Text/vision AI through Kie (Gemini 3.7 Flash, OpenAI-compatible). `media` = image, video, audio or PDF URLs,
+// Text/vision AI through Kie (Gemini 3.8 Flash, OpenAI-compatible). `media` = image, video, audio or PDF URLs,
 // which Gemini reads directly (all sent as `image_url` parts, per Kie's docs).
 export async function chat(prompt: string, media: string[] = []): Promise<string> {
   const key = await apiKey();
-  const res = await fetch(`${BASE}/gemini-3-7-flash-openai/v1/chat/completions`, {
+  const res = await fetch(`${BASE}/gemini-3-8-flash-openai/v1/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
