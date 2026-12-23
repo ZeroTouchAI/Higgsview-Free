@@ -82,6 +82,10 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
             <div className="flex flex-wrap items-start justify-end gap-2">
               <p className="line-clamp-2 min-w-[45%] flex-1 text-fg/80" title={i.prompt}>{i.prompt}</p>
               {i.kind === "text" && i.text && !["playable", "roblox-studio"].includes(i.app?.id ?? "") ? <CopyButton text={readable(i.text)} title="Copy text" /> : <CopyButton text={i.prompt} title="Copy prompt" />}
+              {i.group && i.group === i.id && (!i.app || appById(appById(i.app.id)?.fanoutApp ?? "scene-shot")?.out === "video") && <Link href={`/join?group=${i.group}`} className="rounded-md shrink-0 bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join scenes</Link>}
+              {i.group && i.group !== i.id && i.kind === "video" && (/ · Part \d/.test(i.modelName)
+                ? <Link href={`/join?group=${i.group}`} title="Join both parts into one video" className="rounded-md shrink-0 bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join parts</Link>
+                : <Link href={`/join?group=${i.group}`} className="rounded bg-chip px-2 py-1 hover:text-fg">⧉ Join</Link>)}
               {i.kind === "video" && i.url && !unavailable(i) && <Link href={`/brand?id=${i.id}`} title="Put your exact brand name, tagline or logo on this video (always spelled right)" className="rounded-md bg-chip px-2 py-1 font-semibold hover:text-fg">✎ Add text</Link>}
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2 text-muted">
@@ -92,10 +96,6 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
               <span className="ml-auto flex flex-wrap justify-end gap-1">
                 {onContinue && i.lastFrame && <button onClick={() => onContinue(i)} title="Start a new clip from this clip's last frame" className="rounded bg-chip px-2 py-1 hover:text-fg">Continue →</button>}
                 {onExtend && i.state === "success" && i.modelId.startsWith("grok") && <button onClick={() => onExtend(i)} title="Add 6-10s to this video" className="rounded bg-chip px-2 py-1 hover:text-fg">Extend +</button>}
-                {i.group && i.group === i.id && (!i.app || appById(appById(i.app.id)?.fanoutApp ?? "scene-shot")?.out === "video") && <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join scenes</Link>}
-                {i.group && i.group !== i.id && i.kind === "video" && (/ · Part \d/.test(i.modelName)
-                  ? <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join both parts into one video</Link>
-                  : <Link href={`/join?group=${i.group}`} className="rounded bg-chip px-2 py-1 hover:text-fg">⧉ Join</Link>)}
                 <EditButton item={i} />
                 {(i.params || i.app) && <RegenButton item={i} />}
                 {hasFile(i) && <DownloadButton item={i} />}
