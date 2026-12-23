@@ -1,12 +1,13 @@
 "use client";
 import { ask, askToPay } from "@/components/Dialog";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Badge from "@/components/Badge";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MODELS, PRESETS, byId, defaultRes, estimateUsd, type Mode, type Model } from "@/lib/models";
 import { refreshHistory, useHistory, type Item } from "@/lib/history";
 import Feed from "@/components/Feed";
-import { Chip, Upload } from "@/components/Controls";
+import { Chip, EditNote, GONE, Upload, probe } from "@/components/Controls";
+import { packPrompt, unpackPrompt } from "@/lib/prompt";
 import { scriptsOf } from "@/lib/scripts";
 import { askDriveSave } from "@/components/DriveSync";
 
@@ -20,44 +21,77 @@ const closestAspect = (aspects: string[], ratio: number) =>
 const TIER_LABEL = { free: "Free", budget: "Budget", standard: "Standard", premium: "Premium" };
 type Media = { start?: string; end?: string; video?: string; video2?: string; videoSecs?: number };
 
+// ?edit=<History id> ("Edit & retry" on a result): the panel starts with everything that result was made with.
 export default function Workspace({ kind }: { kind: "video" | "image" | "audio" }) {
+  const edit = useSearchParams().get("edit");
+  const all = useHistory(true);
+  const from = edit ? all.find((i) => i.id === edit) : undefined;
+  return <Studio key={from?.id ?? ""} kind={kind} from={from} all={all} />; // starts over once History has loaded
+}
+
+function Studio({ kind, from, all }: { kind: "video" | "image" | "audio"; from?: Item; all: Item[] }) {
   const sp = useSearchParams();
   const router = useRouter();
   const tab: Mode = kind !== "video" ? kind : ((sp.get("tab") as Mode) || "create");
   const models = MODELS.filter((m) => m.mode === tab);
 
-  const [extendFrom, setExtendFrom] = useState<Item>();
-  const [modelId, setModelId] = useState(sp.get("model") || models[0].id);
+  // What to restore. A 30s Genjutsu video is two items (parts): put its two halves back together.
+  const [old] = useState(() => {
+    if (!from) return;
+    const parts = / · Part \d/.test(from.modelName) ? all.filter((i) => i.group === from.group).sort((a, b) => a.modelName.localeCompare(b.modelName)) : [];
+    const p = (parts[0] ?? from).params, m = byId(from.modelId);
+    const unified = m?.mode === "create" || m?.mode === "image";
+    return { ...unpackPrompt(from.prompt), p, video2: parts[1]?.params?.video ?? parts[0]?.next?.video, audio: m?.audio ? p?.audio : undefined, unified,
+      images: p?.refs?.length ? p.refs : unified ? [p?.start, p?.end].filter((u) => u != null) : [], asFrame: unified && !!p?.start };
+  });
+  const [extendFrom, setExtendFrom] = useState(() => (old?.p?.taskId ? all.find((i) => i.taskId === old.p!.taskId) : undefined));
+  const [modelId, setModelId] = useState(from?.modelId || sp.get("model") || models[0].id);
   const picked = byId(modelId);
   const model = extendFrom ? byId("grok-extend")! : picked?.mode === tab ? picked : models[0];
-  const [prompt, setPrompt] = useState(sp.get("prompt") || "");
-  const [preset, setPreset] = useState(PRESETS[0]);
-  const [dur, setDuration] = useState(0);
-  const [asp, setAspect] = useState("");
-  const [res, setResolution] = useState("");
+  const [prompt, setPrompt] = useState(old?.prompt ?? (sp.get("prompt") || ""));
+  const [preset, setPreset] = useState(old?.preset ?? PRESETS[0]);
+  const [dur, setDuration] = useState(old?.p?.duration ?? 0);
+  const [asp, setAspect] = useState(old?.p?.aspect ?? "");
+  const [res, setResolution] = useState(old?.p?.resolution ?? "");
   // Fall back to the model's defaults when the chosen option isn't supported by the current model.
   const duration = model.durations.includes(dur) ? dur : model.durations[0] ?? 0;
   const aspect = model.aspects.includes(asp) ? asp : model.aspects[0];
   const resolution = model.resolutions.includes(res) ? res : defaultRes(model);
-  const [audio, setAudio] = useState(true);
-  const [media, setMedia] = useState<Media>({ start: sp.get("start") ?? undefined });
+  const [audio, setAudio] = useState(old?.audio ?? true);
+  const [media, setMedia] = useState<Media>(old ? { ...(old.unified ? {} : { start: old.p?.start, end: old.p?.end }), video: old.p?.video, video2: old.video2 } : { start: sp.get("start") ?? undefined });
   // Genjutsu Real People: 15s (one job, video trimmed) or 30s (opt-in: made as 2 parts that are joined afterwards).
-  const [long, setLong] = useState(false);
+  const [long, setLong] = useState(!!old?.video2);
   // Higgsfield-style "Images" area (Create video + Image pages): one list of images, used as references when the
   // model supports them, otherwise image 1 = first frame and image 2 = last frame. Plus reference videos (Seedance, MiniMax).
-  const [images, setImages] = useState<string[]>(sp.get("start") ? [sp.get("start")!] : []);
-  const [refVids, setRefVids] = useState<{ url: string; secs: number }[]>([]);
-  const [asFrame, setAsFrame] = useState(!!sp.get("start")); // "Start the video from image 1" (exact first frame)
+  const [images, setImages] = useState<string[]>(old?.images ?? (sp.get("start") ? [sp.get("start")!] : []));
+  const [refVids, setRefVids] = useState<{ url: string; secs: number }[]>(old?.p?.refVideos?.map((url) => ({ url, secs: 5 })) ?? []);
+  const [asFrame, setAsFrame] = useState(old?.asFrame ?? !!sp.get("start")); // "Start the video from image 1" (exact first frame)
   // Brand name: AI video can't spell reliably, so either lock the spelling in the prompt or keep text out entirely
   // (and add it afterwards with "✎ Add text", which draws it exactly).
-  const [brand, setBrand] = useState("");
-  const [noText, setNoText] = useState(false);
+  const [brand, setBrand] = useState(old?.brand ?? "");
+  const [noText, setNoText] = useState(old?.noText ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState(false);
   const [presets, setPresets] = useState(sp.get("presets") === "1");
   const [oldPrompts, setOldPrompts] = useState(false);
   const items = useHistory();
+
+  // Restored files: read the video lengths again (for the price) and drop uploads that are no longer stored.
+  useEffect(() => {
+    if (!old) return;
+    const pics = [media.start, media.end, ...images].filter((u) => u != null), vids = [media.video, media.video2, ...refVids.map((v) => v.url)].filter((u) => u != null);
+    if (!pics.length && !vids.length) return;
+    Promise.all([...pics.map(async (u) => [u, await probe(u)] as const), ...vids.map(async (u) => [u, await probe(u, true)] as const)]).then((r) => {
+      const secs = new Map(r), gone = (u?: string) => !!u && secs.has(u) && secs.get(u) == null, keep = (u?: string) => (gone(u) ? undefined : u);
+      setImages((x) => x.filter((u) => !gone(u)));
+      setRefVids((x) => x.filter((v) => !gone(v.url)).map((v) => ({ ...v, secs: secs.get(v.url) ?? v.secs })));
+      // Both halves of a split video are needed: without one, start again with a new upload.
+      setMedia((m) => { const v = !gone(m.video) && !gone(m.video2); return { start: keep(m.start), end: keep(m.end), video: v ? m.video : undefined, video2: v ? m.video2 : undefined, videoSecs: v && m.video ? (secs.get(m.video) ?? 0) + (secs.get(m.video2 ?? "") ?? 0) || m.videoSecs : m.videoSecs }; });
+      if (r.some(([, s]) => s == null)) setError(GONE);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the files it started with
+  }, []);
 
   const unified = (model.mode === "create" || model.mode === "image") && (model.frames !== "none" || !!model.refs);
   const maxImages = model.refs ?? (model.frames === "start-end" ? 2 : model.frames === "start" ? 1 : 0);
@@ -80,12 +114,8 @@ export default function Workspace({ kind }: { kind: "video" | "image" | "audio" 
     setError("");
     setBusy(true);
     // With reference images, tell the video model to keep them faithful (brand colors and logos were drifting).
-    const faithful = unified && !framesMode && images.length && model.mode === "create"
-      ? "Use the reference images faithfully: keep their exact colors, logos, text, products and people." : "";
-    const spelling = model.mode !== "create" ? "" : noText
-      ? "Do not show any written text, letters, numbers, words, captions or logos anywhere in the video."
-      : brand.trim() ? `The brand name is "${brand.trim()}", spelled exactly ${brand.trim().toUpperCase().split("").filter((c) => c !== " ").join("-")}. Any on-screen text must match this spelling letter for letter: never add, drop, swap or change letters. Keep on-screen text short, large and simple.` : "";
-    const fullPrompt = [prompt.trim(), preset.prompt, faithful, spelling].filter(Boolean).join(" ");
+    const create = model.mode === "create";
+    const fullPrompt = packPrompt({ prompt, preset: preset.prompt, faithful: create && unified && !framesMode && images.length > 0, brand: create ? brand : "", noText: create && noText });
     const pics = unified ? (framesMode ? { start: images[0], end: model.frames === "start-end" ? images[1] : undefined } : { refs: images, refVideos: refVids.map((v) => v.url) })
       : { start: media.start, end: media.end, refs: model.refs ? images : undefined }; // Edit / Motion / Genjutsu tiles
     const params = {
@@ -144,6 +174,7 @@ export default function Workspace({ kind }: { kind: "video" | "image" | "audio" 
             </>
           )}
         </div>
+        {from && <EditNote />}
         {!extendFrom && <p className="px-1 text-xs text-muted">{model.desc}</p>}
 
         {/* Inputs */}
@@ -274,7 +305,6 @@ export default function Workspace({ kind }: { kind: "video" | "image" | "audio" 
       {/* ---------- Right: results ---------- */}
       <main className="min-h-[60vh] flex-1 overflow-y-auto rounded-2xl bg-panel/40 p-3">
         <Feed items={items.filter((i) => i.kind === kind || (kind === "video" && i.kind === "image" && byId(i.modelId)?.mode === "swap"))} kind={kind}
-          onReuse={(i) => { setPrompt(i.prompt); if (byId(i.modelId)?.mode === tab) setModelId(i.modelId); }}
           onContinue={kind === "video" ? (i) => {
             // Chain clips: the last frame of this clip becomes the start frame of the next (passed in the URL, the page remounts).
             const m = byId(i.modelId)?.mode === "create" ? i.modelId : "seedance-2-fast";

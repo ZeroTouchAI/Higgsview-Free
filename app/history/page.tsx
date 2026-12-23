@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { SaveAllToDrive } from "@/components/DriveSync";
 import Feed from "@/components/Feed";
 import { useHistory } from "@/lib/history";
 
@@ -17,6 +18,7 @@ export default function HistoryPage() {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search prompts, models…" aria-label="Search history"
           className="min-w-0 flex-1 rounded-xl bg-chip px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-lime sm:max-w-sm" />
         <p className="text-sm text-muted">{words.length ? `${items.length} of ${all.length}` : items.length} generations · ${spent.toFixed(2)} spent</p>
+        <SaveAllToDrive />
       </div>
       {words.length > 0 && !items.length ? <p className="text-sm text-muted">Nothing matches “{q}”.</p> : <Feed items={items} kind="video" />}
     </div>

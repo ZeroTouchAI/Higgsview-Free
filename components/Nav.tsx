@@ -178,7 +178,7 @@ function NavInner() {
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
           <Link href="/spend" className={`${pill} bg-white/5 hover:bg-white/10 ${path === "/spend" ? "text-lime" : "text-fg"}`}>
-            <Diamond /> Spending
+            <Diamond /> <span className="hidden sm:inline">Spending</span>
             {month != null && (
               <span className="absolute top-7 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-bold text-white uppercase [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#F920D1_0%,#ED1572_100%)]">
                 ${month.toFixed(2)} this mo

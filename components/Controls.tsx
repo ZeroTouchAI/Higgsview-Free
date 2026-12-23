@@ -82,7 +82,7 @@ export function Upload({ label, accept, value, onChange, optional, maxPixels, ma
   );
 }
 
-// Browser → private Blob store (presigned PUT). Returns a 24h URL that Kie can read.
+// Browser → private Blob store (presigned PUT). Returns a URL that Kie can read, valid as long as the file is kept (7 days).
 // Last frame of a video as a JPG (fresh fetch: a copy cached without CORS would taint the canvas).
 export async function lastFrame(url: string): Promise<File> {
   const v = Object.assign(document.createElement("video"), { muted: true, preload: "auto", src: URL.createObjectURL(await kieBlob(url)) });
@@ -118,6 +118,19 @@ export async function makeThumb(file: Blob): Promise<string | undefined> {
     return c.toDataURL("image/jpeg", 0.6);
   } catch { return undefined; }
 }
+
+// Can this file still be opened? Gives a video or audio file's length in seconds (0 for a picture), undefined if it's gone.
+export const probe = (url: string, timed = false) => new Promise<number | undefined>((ok) => {
+  if (timed) {
+    const v = Object.assign(document.createElement("video"), { preload: "metadata", muted: true });
+    v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(undefined); v.src = url;
+  } else {
+    const i = new Image();
+    i.onload = () => ok(0); i.onerror = () => ok(undefined); i.src = url;
+  }
+});
+export const GONE = "A file you uploaded for this one is no longer stored (uploads are kept for 7 days). Add it again before you generate.";
+export const EditNote = () => <p className="rounded-lg bg-lime/10 px-3 py-2 text-xs text-lime">✎ Same settings as before. Change what you like, then generate. The original stays in your History.</p>;
 
 export async function uploadFile(f: File | Blob, name = (f as File).name ?? "file"): Promise<string> {
   const d = await fetch("/api/upload", { method: "POST", body: JSON.stringify({ name, type: f.type, size: f.size }) }).then((r) => r.json());

@@ -2,23 +2,42 @@
 import { askToPay } from "@/components/Dialog";
 import { askDriveSave } from "@/components/DriveSync";
 import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { APPS, appById, appCost, stepsOf, type AppInput, type Tier } from "@/lib/apps";
 import { byId } from "@/lib/models";
-import { refreshHistory, useHistory } from "@/lib/history";
-import { Chip, Upload } from "@/components/Controls";
+import { refreshHistory, useHistory, type Item } from "@/lib/history";
+import { Chip, EditNote, GONE, Upload, probe } from "@/components/Controls";
 import Feed from "@/components/Feed";
 
 const TIERS: [Tier, string][] = [["draft", "Draft"], ["standard", "Standard"], ["premium", "Premium"]];
 
-export default function AppPage({ params }: PageProps<"/apps/[id]">) {
+// ?edit=<History id> ("Edit & retry" on a result): the form starts with everything that result was made with.
+export default function AppPage({ params, searchParams }: PageProps<"/apps/[id]">) {
   const { id } = use(params);
+  const q = use(searchParams);
+  const from = useHistory(true).find((i) => i.id === q.edit && i.app?.id === id);
+  return <AppForm key={`${id} ${q.n} ${from?.id}`} id={id} from={from} />;
+}
+
+function AppForm({ id, from }: { id: string; from?: Item }) {
   const app = appById(id);
-  const [input, setInput] = useState<AppInput>({ tier: "standard" });
+  const [input, setInput] = useState<AppInput>({ tier: "standard", ...from?.app?.input });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [picker, setPicker] = useState(false);
   const all = useHistory();
+  // Restored uploads that are no longer stored: take them out and say so.
+  useEffect(() => {
+    if (!from) return;
+    const files = (["start", "end", "product", "video", "audioUrl"] as const).filter((k) => input[k]);
+    Promise.all(files.map((k) => probe(input[k]!, k === "video" || k === "audioUrl"))).then((r) => {
+      const gone = files.filter((_, n) => r[n] == null);
+      if (!gone.length) return;
+      setInput((i) => ({ ...i, ...Object.fromEntries(gone.map((k) => [k, undefined])) }));
+      setError(GONE);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the files it started with
+  }, []);
   const mine = new Set(all.filter((i) => i.app?.id === id).map((i) => i.id));
   const items = all.filter((i) => mine.has(i.id) || (i.group && mine.has(i.group)));
   if (!app) return <p className="p-8">App not found. <Link href="/apps" className="text-lime">Back to Apps</Link></p>;
@@ -60,6 +79,7 @@ export default function AppPage({ params }: PageProps<"/apps/[id]">) {
           <div className="relative text-xs text-fg/80">{app.desc}</div>
         </div>
 
+        {from && <EditNote />}
         {(app.inputs.length > 0 || app.optional) && (
           <div className="grid grid-cols-2 gap-2">
             {[...app.inputs, ...(app.optional ?? [])].map(([k, label]) => (
