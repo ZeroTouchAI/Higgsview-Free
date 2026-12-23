@@ -30,7 +30,7 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
   return (
     <>
     {viewing && <Viewer item={viewing} onClose={() => setViewing(undefined)} />}
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1640px]:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[102.5rem]:grid-cols-3">
       {items.map((i) => (
         <figure key={i.id} className="flex flex-col overflow-hidden rounded-xl bg-panel">
           <div className="relative grid aspect-video place-items-center overflow-hidden bg-black">
