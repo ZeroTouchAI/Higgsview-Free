@@ -33,7 +33,8 @@ export async function GET() {
         const step = i.app!.step + 1;
         try {
           // Runs any instant steps and starts the next Kie task (or finishes).
-          done[i.id] = { ...(await advance(app, i.app!.input, step, url, i.app!.notes)), usd };
+          const next = await advance(app, i.app!.input, step, url, i.app!.notes);
+          done[i.id] = { ...next, usd: usd + next.usd };
         } catch (e) {
           done[i.id] = { state: "fail", error: `Step ${step + 1} failed: ${(e as Error).message}`, url, usd };
         }

@@ -20,6 +20,7 @@ export type App = {
   fanout?: (i: AppInput, notes: string) => { appId: string; input: AppInput; label: string }[];
   fanoutApp?: string; // which hidden app the fan-out mostly runs (for the cost estimate); default "scene-shot"
   jobs?: number; // how many of them it starts (for the cost estimate), when a numeric choice doesn't say
+  usd?: number; // extra cost of a very long AI answer, such as code (for the cost estimate)
   inputs: [Slot, string][]; // required uploads with labels
   optional?: [Slot, string][]; // optional uploads
   text?: { label: string; placeholder: string; optional?: boolean };
@@ -649,7 +650,7 @@ Write ONE short original anime episode of exactly 5 scenes in this order: openin
       (i) => ({ modelId: "nano-banana-3", params: { prompt: `One full-screen frame of an original anime episode, drawn as ${i.text}${i.start ? " The hero is the character in image 1, drawn in this anime style with recognizable hair, face shape and outfit." : ""} Hand-drawn 2D animation, no text, captions or speech bubbles.`, start: i.start, aspect: "16:9", resolution: "1K" } }),
       animate((i) => `2D anime animation in the same drawn style as the frame, never photorealistic. ${i.text}`),
     ] },
-  { id: "playable", name: "Playable", cat: "games", badge: "NEW", out: "text",
+  { id: "playable", name: "Playable", cat: "games", badge: "NEW", out: "text", usd: 0.04,
     desc: "Describe a mini-game and get a playable ad: AI builds a small game that runs in the browser. Play it here, then download one HTML file.",
     inputs: [], optional: [["video", "Gameplay to copy (3–30s, optional)"], ["start", "Art or product to match (optional)"]],
     text: { label: "Game idea, and the link the end button opens", placeholder: "Catch falling strawberries in a jar, avoid the wasps. Button: Order now, https://myshop.com" },
@@ -662,7 +663,7 @@ Rules:
 - The call-to-action opens the link given in the idea: if window.mraid exists call mraid.open(url), else window.open(url, "_blank"). Without a link, leave that button out.
 - requestAnimationFrame with delta time, particles and juicy feedback, readable high-contrast text in the language of the idea.
 Reply with ONLY the HTML code, starting with <!DOCTYPE html>.`, (i) => ({ video: i.video, start: i.start }))] },
-  { id: "roblox-studio", name: "Roblox Studio", cat: "games", badge: "NEW", out: "text", fanoutApp: "roblox-thumb", jobs: 1,
+  { id: "roblox-studio", name: "Roblox Studio", cat: "games", badge: "NEW", out: "text", fanoutApp: "roblox-thumb", jobs: 1, usd: 0.04,
     desc: "Describe a Roblox game and get a script that builds the map and runs the rules, plus a thumbnail. Paste it into Roblox Studio and press Play.",
     inputs: [], text: { label: "Your game", placeholder: "Floating platforms in space with low gravity. Collect spinning gold coins, dodge slow asteroids" },
     choice: { label: "Type", options: ROBLOX_GENRES },
@@ -841,7 +842,7 @@ export function appCost(app: App, input: AppInput): number {
   const own = stepsOf(app, input).reduce((sum, _, n) => {
     const { m, params } = appStep(app, n, input, "https://prev", "{}");
     return sum + estimateUsd(m, params.duration > 0 ? params.duration : 10, params.resolution, params.audio);
-  }, 0);
+  }, app.usd ?? 0);
   if (!app.fanout) return own;
   const scenes = app.jobs ?? (Number(input.choice) || 3); // Scenes / Ads choice (URL to Video: 3)
   return own + scenes * appCost(appById(app.fanoutApp ?? "scene-shot")!, { ...input, text: "x" }) + 0.01;

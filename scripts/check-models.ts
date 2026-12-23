@@ -77,14 +77,19 @@ import { chatWith, TEXT_MODELS } from "../lib/chat.ts";
 const realFetch = globalThis.fetch;
 let calls: string[] = [];
 const fake = (answer: (n: number) => unknown) => { calls = []; globalThis.fetch = (async (u: string) => { calls.push(u); return new Response(JSON.stringify(answer(calls.length))); }) as typeof fetch; };
-fake((n) => (n === 1 ? { code: 500, msg: "down" } : { choices: [{ message: { content: " hi " } }] }));
-assert.equal(await chatWith("k", "p"), "hi");
+fake((n) => (n === 1 ? { code: 500, msg: "down" } : { choices: [{ message: { content: " hi " } }], credits_consumed: 2 }));
+assert.deepEqual(await chatWith("k", "p"), { text: "hi", usd: 0.01 });
 assert(calls.length === 2 && calls[1].includes(TEXT_MODELS[1]));
+fake(() => ({ choices: [{ message: { content: "hi" } }] }));
+await chatWith("k", "p");
+assert(calls.length === 1 && calls[0].includes(TEXT_MODELS[1])); // the one that just failed is skipped
 fake(() => ({ code: 402, msg: "no credit" }));
 await assert.rejects(chatWith("k", "p"), /no credit/);
 assert.equal(calls.length, 1);
 fake(() => ({ code: 500, msg: "down" }));
 await assert.rejects(chatWith("k", "p"), /down/);
-assert.equal(calls.length, TEXT_MODELS.length);
+assert.equal(calls.length, TEXT_MODELS.length - 1);
+await assert.rejects(chatWith("k", "p"), /down/); // all failed: try every one again
+assert.equal(calls.length, TEXT_MODELS.length * 2 - 1);
 globalThis.fetch = realFetch;
 console.log("ok — text AI falls back");

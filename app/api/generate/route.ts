@@ -24,14 +24,14 @@ export async function POST(req: Request) {
 
       const id = crypto.randomUUID();
       const r = await advance(app, input, 0);
-      items.push({ id, kind: app.out, modelId: appStep(app, 0, input).m.id, modelName: app.name, prompt: input.text || app.name, createdAt: Date.now(), ...r, usd: r.state === "success" ? 0 : undefined });
+      items.push({ id, kind: app.out, modelId: appStep(app, 0, input).m.id, modelName: app.name, prompt: input.text || app.name, createdAt: Date.now(), ...r, usd: r.state === "success" ? r.usd : r.usd || undefined });
       // Storyboard-style apps: start one extra job per scene, grouped under this item.
       if (r.state === "success" && app.fanout) {
         items[0].group = id;
         for (const kid of app.fanout(input, r.text ?? "")) {
           const ka = appById(kid.appId)!;
           const kr = await advance(ka, kid.input, 0);
-          items.push({ id: crypto.randomUUID(), kind: ka.out, modelId: appStep(ka, 0, kid.input).m.id, modelName: `${app.name} · ${kid.label}`, prompt: kid.input.text || kid.label, group: id, createdAt: items[0].createdAt - items.length, ...kr, usd: kr.state === "success" ? 0 : undefined });
+          items.push({ id: crypto.randomUUID(), kind: ka.out, modelId: appStep(ka, 0, kid.input).m.id, modelName: `${app.name} · ${kid.label}`, prompt: kid.input.text || kid.label, group: id, createdAt: items[0].createdAt - items.length, ...kr, usd: kr.state === "success" ? kr.usd : kr.usd || undefined });
         }
       }
     } else {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       items.push({
         id: crypto.randomUUID(), kind: m.output ?? (m.mode === "image" ? "image" : "video"), modelId: m.id,
         modelName: body.label ? `${m.name} · ${body.label}` : m.name, prompt: params.prompt, params, group: body.group, next: body.next,
-        taskId: r.taskId, url: r.url, text: r.text, state: r.taskId ? "pending" : "success", usd: r.taskId ? undefined : 0, createdAt: Date.now(),
+        taskId: r.taskId, url: r.url, text: r.text, state: r.taskId ? "pending" : "success", usd: r.taskId ? undefined : r.usd ?? 0, createdAt: Date.now(),
       });
     }
   } catch (e) {
