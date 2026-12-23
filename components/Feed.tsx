@@ -82,7 +82,6 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
             <div className="flex flex-wrap items-start justify-end gap-2">
               <p className="line-clamp-2 min-w-[45%] flex-1 text-fg/80" title={i.prompt}>{i.prompt}</p>
               {i.kind === "text" && i.text && !["playable", "roblox-studio"].includes(i.app?.id ?? "") ? <CopyButton text={readable(i.text)} title="Copy text" /> : <CopyButton text={i.prompt} title="Copy prompt" />}
-              <EditButton item={i} />
               {(i.params || i.app) && <RegenButton item={i} />}
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2 text-muted">
@@ -98,8 +97,8 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
                   ? <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join both parts into one video</Link>
                   : <Link href={`/join?group=${i.group}`} className="rounded bg-chip px-2 py-1 hover:text-fg">⧉ Join</Link>)}
                 {i.kind === "video" && i.url && !unavailable(i) && <Link href={`/brand?id=${i.id}`} title="Put your exact brand name, tagline or logo on this video (always spelled right)" className="rounded-md bg-chip px-2 py-1 font-semibold hover:text-fg">✎ Add text</Link>}
+                <EditButton item={i} />
                 {hasFile(i) && <DownloadButton item={i} />}
-                {hasFile(i) && (i.kind !== "text" || i.app?.id === "playable") && <button onClick={() => setViewing(i)} title="Open the file here, full size" className={`${ACTION} ${GREEN}`}>⤢ Open file</button>}
                 {(hasFile(i) || i.driveLink) && <DriveButton item={i} />}
                 <button onClick={async () => (await ask({ title: "Delete from History?", message: "It disappears from your History. Its cost still counts on the Spending page.", confirm: "Delete", tone: "danger" })) && removeItem(i.id)} aria-label="Delete" className="rounded bg-chip px-2 py-1 hover:text-red-300">✕</button>
               </span>
@@ -127,8 +126,6 @@ function Viewer({ item, onClose }: { item: Item; onClose: () => void }) {
           ? <iframe srcDoc={playableHtml(item.text)} sandbox="allow-scripts" title={item.prompt} className="h-[78vh] w-[92vw] max-w-3xl rounded-xl bg-black" />
           : item.kind === "video"
           ? <video src={item.url} controls autoPlay loop playsInline className="max-h-[82vh] max-w-[92vw] rounded-xl bg-black" />
-          : item.kind === "audio"
-          ? <audio src={item.url} controls autoPlay className="w-[92vw] max-w-xl" />
           : <img src={item.url} alt={item.prompt} className="max-h-[82vh] max-w-[92vw] rounded-xl object-contain" />}
         <div className="flex max-w-[92vw] items-center gap-3 text-sm">
           <p className="line-clamp-2 text-fg/80">{item.prompt}</p>
@@ -162,7 +159,7 @@ function HowItWorks({ kind }: { kind: "video" | "image" | "audio" }) {
   );
 }
 
-// One color per place: Download = pink, the file itself = green, Google Drive = blue.
+// One color per place: Download = pink, the file in Google Drive = green, its Drive folder = blue.
 const GREEN = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#4ADE80_0%,#15803D_100%)]";
 const PINK = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#F920D1_0%,#ED1572_100%)]";
 const BLUE = "text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#22D3EE_0%,#1f3f99_100%)]"; // dark blue with a cyan glow (matches PINK)
@@ -283,8 +280,8 @@ function DriveButton({ item }: { item: Item }) {
   if (item.driveLink)
     return (
       <span className="flex gap-1">
-        <a href={item.driveLink} target="_blank" rel="noreferrer" title="Open the saved file in Google Drive" className={`${ACTION} ${BLUE}`}>▲ Open in Drive</a>
-        {item.driveFolder && <a href={item.driveFolder.link} target="_blank" rel="noreferrer" title={`Saved in ${item.driveFolder.name}: open the folder`} className={`${ACTION} ${BLUE}`}>📁</a>}
+        <a href={item.driveLink} target="_blank" rel="noreferrer" title="Open the saved file in Google Drive" className={`${ACTION} ${GREEN}`}>▲ Open in Drive</a>
+        {item.driveFolder && <a href={item.driveFolder.link} target="_blank" rel="noreferrer" title={`Saved in ${item.driveFolder.name}: open the folder`} aria-label="Open the Google Drive folder" className={`${ACTION} ${BLUE}`}>📁</a>}
       </span>
     );
   async function exportIt() {
@@ -300,7 +297,7 @@ function DriveButton({ item }: { item: Item }) {
   }
   return (
     <button onClick={exportIt} disabled={state === "busy"} title={err || `Save to your Google Drive → ${savedFolder()?.name ?? "My Drive › Higgsview"} (you choose the folder when you connect Google Drive)`}
-      className={`${ACTION} ${state === "error" ? "bg-red-500/20 text-red-300" : BLUE}`}>
+      className={`${ACTION} ${state === "error" ? "bg-red-500/20 text-red-300" : GREEN}`}>
       {state === "busy" ? "Saving…" : state === "error" ? "Retry Drive" : "▲ Save to Drive"}
     </button>
   );
