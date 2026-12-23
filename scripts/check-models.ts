@@ -34,6 +34,26 @@ for (const app of APPS) {
 }
 console.log(`ok — ${APPS.length} apps`);
 
+// The price shown before paying must cover every job a storyboard app starts.
+for (const app of APPS.filter((a) => a.jobs)) {
+  const scenes = JSON.stringify({ scenes: Array(9).fill({ shot: "s" }) });
+  const clips = app.fanout!({ text: "x" }, scenes).filter((k) => k.appId !== "narration").length;
+  assert.equal(clips, app.jobs, `${app.id}: starts ${clips} jobs but is priced for ${app.jobs}`);
+}
+
+// AI-written code: fences stripped, one doctype, network blocked.
+import { codeOf, playableHtml } from "../lib/apps.ts";
+assert.equal(codeOf("Sure!\n```lua\nprint(1)\n```"), "print(1)");
+assert.equal(playableHtml("```html\n<!DOCTYPE html>\n<p>x</p>\n```").match(/<!doctype/gi)!.length, 1);
+assert(playableHtml("<p>x</p>").includes("default-src 'none'"));
+
+// Page reader must refuse private addresses, also when written as IPv6.
+import { fetchPage, isPrivateAddress } from "../lib/safeFetch.ts";
+for (const ip of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "172.20.0.1", "192.168.1.1", "::1", "fd00::1", "::ffff:127.0.0.1"]) assert(isPrivateAddress(ip), ip);
+for (const ip of ["8.8.8.8", "2606:4700:4700::1111"]) assert(!isPrivateAddress(ip), ip);
+for (const u of ["http://127.0.0.1/", "http://[::1]/", "http://2130706433/", "http://localhost/", "file:///etc/passwd", "http://example.com:8080/"]) await assert.rejects(fetchPage(u), /can't be read/, u);
+console.log("ok — page reader refuses private addresses");
+
 // Storyboard parsing: AI answers often wrap JSON in prose/code fences.
 import { jsonOf, appById } from "../lib/apps.ts";
 assert.deepEqual(jsonOf('Sure!\n```json\n{"scenes":[{"shot":"a","line":""}]}\n```'), { scenes: [{ shot: "a", line: "" }] });
@@ -44,3 +64,10 @@ assert.ok(kids[0].input.text!.includes('"hi"') && kids.every((k) => appById(k.ap
 const url = appById("url-to-video")!.fanout!({}, '{"narration":"n","scenes":["a","b","c"]}');
 assert.deepEqual(url.map((k) => k.appId), ["scene-shot", "scene-shot", "scene-shot", "narration"]);
 console.log("ok — storyboard fan-out");
+
+// Every card people see needs a picture (run book: "New feature = new image").
+import { existsSync } from "node:fs";
+const noThumb = [...APPS.filter((a) => !a.hidden).map((a) => a.id), ...MODELS.filter((m) => m.mode === "create").map((m) => `model-${m.id}`)]
+  .filter((id) => !existsSync(`public/thumbs/${id}.jpg`));
+assert(!noThumb.length, `missing public/thumbs/<id>.jpg for: ${noThumb.join(", ")} (prompts: node scripts/thumb-prompts.ts)`);
+console.log("ok — every card has an image");

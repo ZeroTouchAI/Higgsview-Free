@@ -98,7 +98,7 @@ export default function AppPage({ params }: PageProps<"/apps/[id]">) {
         <div className="sticky bottom-0 -mx-3 -mb-3 mt-auto flex flex-col gap-1 bg-panel p-3 pt-2">
           <button onClick={run} disabled={busy || !ready}
             className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-lime py-3.5 font-bold text-black shadow-[0_0_24px_rgba(209,254,23,.25)] hover:brightness-110 disabled:opacity-40">
-            {busy ? (app.out === "text" || app.fanout ? "Thinking…" : "Sending…") : app.fanout ? "Create scenes" : app.out === "text" ? "Analyze" : `Generate ${app.out === "video" ? "Video" : app.out === "audio" ? "Audio" : "Image"}`}
+            {busy ? (app.out === "text" || app.fanout ? "Thinking…" : "Sending…") : app.id === "playable" ? "Make the game" : app.id === "roblox-studio" ? "Write the script" : app.fanout ? "Create scenes" : app.out === "text" ? "Analyze" : `Generate ${app.out === "video" ? "Video" : app.out === "audio" ? "Audio" : "Image"}`}
             <span className="rounded-md bg-black/10 px-1.5 text-xs">✦ ≈${cost.toFixed(2)}</span>
           </button>
           {steps.length > 1 && <p className="text-center text-[11px] text-muted">Runs {steps.length} steps automatically. Keep this page open or check History.</p>}

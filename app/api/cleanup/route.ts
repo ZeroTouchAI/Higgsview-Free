@@ -3,7 +3,8 @@ import { del, list } from "@vercel/blob";
 // Daily Vercel cron (vercel.json): deletes uploaded inputs older than 7 days to keep Blob storage (and cost) small.
 // Results are never stored here (Kie hosts them; joined videos go to the user's Google Drive).
 export async function GET(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return new Response("Unauthorized", { status: 401 });
+  // Without CRON_SECRET the expected header would be "Bearer undefined", which anyone can send.
+  if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return new Response("Unauthorized", { status: 401 });
   const cutoff = Date.now() - 7 * 864e5;
   let cursor: string | undefined, removed = 0;
   do {

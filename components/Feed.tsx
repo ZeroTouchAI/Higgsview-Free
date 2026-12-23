@@ -7,7 +7,7 @@ import { kieBlob } from "@/lib/kieFile";
 import { askDriveSave, saveItemToDrive, useDrive } from "@/components/DriveSync";
 import { msLeft, refreshHistory, removeItem, unavailable, type Item } from "@/lib/history";
 import Link from "next/link";
-import { appById, appCost, stepsOf } from "@/lib/apps";
+import { appById, appCost, codeOf, playableHtml, stepsOf } from "@/lib/apps";
 import { byId, estimateUsd } from "@/lib/models";
 
 type Act = ((i: Item) => void) | undefined;
@@ -34,8 +34,12 @@ export default function Feed({ items, kind, onReuse, onContinue, onExtend }: { i
       {items.map((i) => (
         <figure key={i.id} className="flex flex-col overflow-hidden rounded-xl bg-panel">
           <div className="relative grid aspect-video place-items-center overflow-hidden bg-black">
-            {i.state === "success" && i.kind === "text" ? (
-              <div className="absolute inset-0 overflow-y-auto p-3 text-left text-[13px] leading-relaxed whitespace-pre-wrap text-fg/90">{i.text || "(no answer)"}</div>
+            {i.state === "success" && i.app?.id === "playable" ? (
+              <button onClick={() => setViewing(i)} className="absolute inset-0 grid place-items-center [background-image:url(/thumbs/playable.jpg)] bg-cover bg-center">
+                <span className="rounded-xl bg-lime px-5 py-3 font-bold text-black shadow-lg">▶ Play the game</span>
+              </button>
+            ) : i.state === "success" && i.kind === "text" ? (
+              <div className="absolute inset-0 overflow-y-auto p-3 text-left text-[13px] leading-relaxed whitespace-pre-wrap text-fg/90">{(i.app?.id === "roblox-studio" ? codeOf(i.text) : i.text) || "(no answer)"}</div>
             ) : i.state === "success" && i.url && !unavailable(i) ? (
               i.kind === "audio" ? <audio src={i.url} controls className="w-11/12" onError={() => markIfGone(i)} />
               : (
@@ -69,7 +73,7 @@ export default function Feed({ items, kind, onReuse, onContinue, onExtend }: { i
           <figcaption className="flex flex-1 flex-col gap-2 p-3 text-xs">
             <div className="flex items-start gap-2">
               <p className="line-clamp-2 flex-1 text-fg/80" title={i.prompt}>{i.prompt}</p>
-              <CopyButton text={i.kind === "text" && i.text ? i.text : i.prompt} />
+              <CopyButton text={i.kind === "text" && i.text ? (i.app?.id === "playable" ? playableHtml(i.text) : i.app?.id === "roblox-studio" ? codeOf(i.text) : i.text) : i.prompt} />
               {(i.params || i.app) && <RegenButton item={i} />}
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2 text-muted">
@@ -81,12 +85,12 @@ export default function Feed({ items, kind, onReuse, onContinue, onExtend }: { i
                 {onReuse && <button onClick={() => onReuse(i)} title="Load this prompt and model back into the panel so you can tweak it before generating again" className="rounded bg-chip px-2 py-1 hover:text-fg">Reuse</button>}
                 {onContinue && i.lastFrame && <button onClick={() => onContinue(i)} title="Start a new clip from this clip's last frame" className="rounded bg-chip px-2 py-1 hover:text-fg">Continue →</button>}
                 {onExtend && i.state === "success" && i.modelId.startsWith("grok") && <button onClick={() => onExtend(i)} title="Add 6-10s to this video" className="rounded bg-chip px-2 py-1 hover:text-fg">Extend +</button>}
-                {i.group && i.group === i.id && i.app?.id !== "ads-studio" && <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join scenes</Link>}
+                {i.group && i.group === i.id && (!i.app || appById(appById(i.app.id)?.fanoutApp ?? "scene-shot")?.out === "video") && <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join scenes</Link>}
                 {i.group && i.group !== i.id && i.kind === "video" && (/ · Part \d/.test(i.modelName)
                   ? <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join both parts into one video</Link>
                   : <Link href={`/join?group=${i.group}`} className="rounded bg-chip px-2 py-1 hover:text-fg">⧉ Join</Link>)}
                 {i.kind === "video" && i.url && !unavailable(i) && <Link href={`/brand?id=${i.id}`} title="Put your exact brand name, tagline or logo on this video (always spelled right)" className="rounded-md bg-chip px-2 py-1 font-semibold hover:text-fg">✎ Add text</Link>}
-                {i.url && !unavailable(i) && <DownloadButton item={i} />}
+                {((i.url && !unavailable(i)) || i.app?.id === "playable") && i.state === "success" && <DownloadButton item={i} />}
                 {((i.url && !unavailable(i)) || i.driveLink) && <DriveButton item={i} />}
                 <button onClick={async () => (await ask({ title: "Delete from History?", message: "It disappears from your History. Its cost still counts on the Spending page.", confirm: "Delete", tone: "danger" })) && removeItem(i.id)} aria-label="Delete" className="rounded bg-chip px-2 py-1 hover:text-red-300">✕</button>
               </span>
@@ -109,7 +113,10 @@ function Viewer({ item, onClose }: { item: Item; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center bg-black/85 p-4 backdrop-blur-sm" onClick={onClose}>
       <div className="flex max-h-full max-w-full flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
-        {item.kind === "video"
+        {item.app?.id === "playable"
+          // sandbox without allow-same-origin: the AI-written game can't touch Higgsview, its storage or the Kie key
+          ? <iframe srcDoc={playableHtml(item.text)} sandbox="allow-scripts" title={item.prompt} className="h-[78vh] w-[92vw] max-w-3xl rounded-xl bg-black" />
+          : item.kind === "video"
           ? <video src={item.url} controls autoPlay loop playsInline className="max-h-[82vh] max-w-[92vw] rounded-xl bg-black" />
           : <img src={item.url} alt={item.prompt} className="max-h-[82vh] max-w-[92vw] rounded-xl object-contain" />}
         <div className="flex max-w-[92vw] items-center gap-3 text-sm">
@@ -199,8 +206,9 @@ function DownloadButton({ item }: { item: Item }) {
   async function save() {
     setBusy(true);
     try {
-      const blob = await kieBlob(item.url!);
-      const ext = item.url!.match(/\.(\w{3,4})(\?|$)/)?.[1] ?? (item.kind === "video" ? "mp4" : item.kind === "audio" ? "mp3" : "jpg");
+      const game = item.app?.id === "playable";
+      const blob = game ? new Blob([playableHtml(item.text)], { type: "text/html" }) : await kieBlob(item.url!);
+      const ext = game ? "html" : item.url!.match(/\.(\w{3,4})(\?|$)/)?.[1] ?? (item.kind === "video" ? "mp4" : item.kind === "audio" ? "mp3" : "jpg");
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `higgsview-${item.modelId}-${item.id.slice(0, 6)}.${ext}` });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);

@@ -45,6 +45,9 @@ const MENUS: Record<string, { features: Entry[]; models: Entry[] }> = {
     features: [
       ["Create Video", "/video", "Generate AI videos", "TOP"],
       ["Anime Video", "/apps/anime-video", "Photo or footage into anime", "NEW"],
+      ["Anime Studio", "/apps/anime-studio", "Your story into an anime episode", "NEW"],
+      ["Playable", "/apps/playable", "A mini-game ad you can play", "NEW"],
+      ["Roblox Studio", "/apps/roblox-studio", "An idea into a Roblox game script", "NEW"],
       ["Isekai", "/apps/isekai", "You, starring in a cartoon story", "NEW"],
       ["Drama Ads", "/apps/drama-ads", "Product ads told as a story", "NEW"],
       ["Short Drama", "/apps/short-drama", "A premise into one episode", "NEW"],

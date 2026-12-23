@@ -6,8 +6,10 @@ import { readJson, mutateJson } from "@/lib/store";
 export type User = { sub: string; email: string; name?: string; picture?: string };
 
 const mac = (b: string) => createHmac("sha256", process.env.SESSION_SECRET ?? "").update(b).digest("base64url");
+const SESSION_SECS = 60 * 60 * 24 * 90;
+// `exp` is inside the signed part, so a copied cookie stops working too (not only in the browser it was set in).
 export const signSession = (u: User) => {
-  const b = Buffer.from(JSON.stringify(u)).toString("base64url");
+  const b = Buffer.from(JSON.stringify({ ...u, exp: Date.now() + SESSION_SECS * 1000 })).toString("base64url");
   return `${b}.${mac(b)}`;
 };
 export function verifySession(v?: string): User | undefined {
@@ -15,9 +17,12 @@ export function verifySession(v?: string): User | undefined {
   if (!b || !m || !process.env.SESSION_SECRET) return;
   const want = mac(b);
   if (m.length !== want.length || !timingSafeEqual(Buffer.from(m), Buffer.from(want))) return;
-  try { return JSON.parse(Buffer.from(b, "base64url").toString()); } catch { return; }
+  try {
+    const { exp, ...user } = JSON.parse(Buffer.from(b, "base64url").toString());
+    return exp > Date.now() ? user : undefined;
+  } catch { return; }
 }
-export const sessionCookie = (v: string, maxAge = 60 * 60 * 24 * 90) => `hv_session=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+export const sessionCookie = (v: string, maxAge = SESSION_SECS) => `hv_session=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 
 // The signed-in user of the current request (route handlers only).
 export async function currentUser() {

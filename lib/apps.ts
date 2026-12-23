@@ -19,6 +19,7 @@ export type App = {
   // After the steps finish, start these extra jobs as separate History items (e.g. one per script scene).
   fanout?: (i: AppInput, notes: string) => { appId: string; input: AppInput; label: string }[];
   fanoutApp?: string; // which hidden app the fan-out mostly runs (for the cost estimate); default "scene-shot"
+  jobs?: number; // how many of them it starts (for the cost estimate), when a numeric choice doesn't say
   inputs: [Slot, string][]; // required uploads with labels
   optional?: [Slot, string][]; // optional uploads
   text?: { label: string; placeholder: string; optional?: boolean };
@@ -80,6 +81,13 @@ const omni = (prompt: (i: AppInput) => string): Step => (i) => ({
 export const jsonOf = (t?: string): Record<string, unknown> => {
   try { return JSON.parse(t?.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { return {}; }
 };
+// An AI answer that is one whole code file (Playable, Roblox Studio), without the ``` fences it sometimes adds.
+export const codeOf = (t = "") => (/```[a-z]*\n([\s\S]*?)```/i.exec(t)?.[1] ?? t).trim();
+// The playable as a file: blocked from loading or sending anything, so AI-written code stays inside its own page.
+export const playableHtml = (t = "") => {
+  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:">`;
+  return `<!DOCTYPE html>\n${csp}\n${codeOf(t).replace(/^\s*<!doctype[^>]*>/i, "")}`;
+};
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];
@@ -95,6 +103,12 @@ const SERIES_GENRES: Record<string, string> = {
   "Comedy": "Bright comedic look, punchy colors, expressive reactions, snappy framing.",
 };
 const SERIES_BEATS = ["Hook", "Build", "Conflict", "Twist", "Cliffhanger"];
+
+// Playable: game idea (+ optional gameplay clip / art reference) -> one self-contained HTML5 mini-game (Gemini). Our take on Higgsfield Playable (no sprite uploads, no per-network exports).
+const PLAYABLE_GENRES = ["Runner", "Shooter", "Puzzle (match)", "Catch & dodge", "Tap timing", "Maze", "Merge", "Quiz"];
+
+// Roblox Studio: game idea -> one server Script that builds the world and runs the rules (Gemini) + a thumbnail. Our take on Higgsfield for Roblox Studio (an MCP agent inside Studio; ours is paste-and-play, no 3D models).
+const ROBLOX_GENRES = ["Collect the coins", "Obby (obstacle course)", "Simulator", "Tycoon", "Survival waves", "Racing", "Hide and seek"];
 
 // Musical Cards: details about someone -> song brief + card art brief (Gemini) -> original song (Suno V6) + cartoon card illustration (Nano Banana 3). Our take on Higgsfield Musical Cards; no automatic singing video (Kling Avatar bills per second of audio and a song can run minutes).
 const CARD_GENRES = ["Pop", "Rock", "Country", "Folk", "Hip-hop", "R&B / Soul", "Jazz", "Reggae", "Latin", "Disco", "Electronic dance", "Acoustic ballad", "Gospel"];
@@ -525,7 +539,7 @@ This is guidance for creators, not legal advice.`, (i) => ({ start: i.start, vid
 Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in the attached photo; describe their look from it." : ""}`, (i) => ({ start: i.start })),
       (i, _prev, notes) => ({ modelId: "nano-banana-3", params: { prompt: mangaPrompt(i, notes), start: i.start, aspect: i.choice === "Webtoon (vertical)" ? "9:16" : "3:4", resolution: "2K" } }),
     ] },
-  { id: "drama-ads", name: "Drama Ads", cat: "ads", badge: "NEW", out: "text", fanoutApp: "drama-scene",
+  { id: "drama-ads", name: "Drama Ads", cat: "ads", badge: "NEW", out: "text", fanoutApp: "drama-scene", jobs: 4,
     desc: "Turn a product into a short story ad: a hook, a problem, a twist and the product saving the day. AI writes four scenes and makes each one. Then Join them.",
     inputs: [["product", "Your product photo"]], optional: [["start", "Actor / main character (optional)"]],
     text: { label: "Story idea (optional)", placeholder: "A runner whose shoes keep falling apart on race day", optional: true },
@@ -541,7 +555,7 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
       ? [(x) => ({ modelId: "nano-banana-2", params: { prompt: `${x.text} Vertical film still.${x.start ? " Feature the person from image 1; keep their face and likeness exactly the same." : ""}${x.product ? ` The product is ${x.start ? "image 2" : "image 1"}: keep its shape, colors, logo and label text exactly.` : ""}`, start: x.start ?? x.product, end: x.start ? x.product : undefined, aspect: "9:16", resolution: "1K" } }),
          animate((x) => x.text ?? "")]
       : [animate((x) => x.text ?? "")] },
-  { id: "faceless-studio", name: "Faceless Studio", cat: "smart", badge: "NEW", out: "text",
+  { id: "faceless-studio", name: "Faceless Studio", cat: "smart", badge: "NEW", out: "text", jobs: 5,
     desc: "Give a topic, get a faceless video: AI writes the script, draws and animates five scenes in your channel type's style and records the narration. Then Join them.",
     inputs: [], text: { label: "Video topic", placeholder: "Why the Roman Empire really fell" },
     choice: { label: "Channel type", options: Object.keys(FACELESS) },
@@ -563,7 +577,7 @@ Story idea: ${i.text?.trim()}${i.start ? "\nThe lead character is the person in 
       (i) => ({ modelId: "nano-banana-2", params: { prompt: `A vertical 9:16 selfie-style frame of the person from image 1, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}, looking at the camera.${i.product ? " They hold the product from image 2: keep its shape, colors, logo and label text exactly." : ""} ${KEEP}`, start: i.start, end: i.product, aspect: "9:16", resolution: "1K" } }),
       (i, prev, notes) => animate(() => `Vertical talking-to-camera short, ${(SHORT_FORMATS[i.choice ?? ""] ?? Object.values(SHORT_FORMATS)[0]).setting}. The person says to camera: "${(notes ?? i.text ?? "").trim().replace(/"/g, "'")}". Natural lip-sync, expressive hands and face, casual real audio.`, 10)({ ...i, tier: i.tier === "draft" ? "standard" : i.tier }, prev),
     ] },
-  { id: "soul-cast", name: "Soul Cast", cat: "identity", badge: "NEW", out: "text", fanoutApp: "cast-sheet",
+  { id: "soul-cast", name: "Soul Cast", cat: "identity", badge: "NEW", out: "text", fanoutApp: "cast-sheet", jobs: 1,
     desc: "Invent an AI actor: pick an archetype and describe the genre, era and look. You get a character sheet (backstory, motivation, fear, flaw, strength) and a casting-sheet image with the same face from every angle.",
     inputs: [], text: { label: "Genre, era and look", placeholder: "1970s crime thriller, a tired detective in his 50s, worn workwear" },
     choice: { label: "Archetype", options: CAST_ARCHETYPES },
@@ -580,7 +594,7 @@ LOOK: one paragraph for an image model describing this person's face, skin, hair
     fanout: (i, notes) => [{ appId: "cast-sheet", label: "Casting sheet", input: { text: /LOOK:\s*([\s\S]+)/i.exec(notes ?? "")?.[1]?.trim() || (i.text ?? ""), tier: i.tier } }] },
   { id: "cast-sheet", name: "Casting sheet", cat: "identity", out: "image", hidden: true, desc: "One casting sheet.", inputs: [], text: { label: "Look", placeholder: "" },
     steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A professional character casting sheet of ONE fictional actor on a plain neutral grey background: a large head-and-shoulders portrait on the left and three full-body views (front, side, back) on the right. The exact same person and outfit in every view, natural skin texture, realistic photographic look, no text or labels. ${i.text ?? ""}`, aspect: "16:9", resolution: "2K" } })] },
-  { id: "musical-cards", name: "Musical Cards", cat: "studio", badge: "NEW", out: "text", fanoutApp: "card-song",
+  { id: "musical-cards", name: "Musical Cards", cat: "studio", badge: "NEW", out: "text", fanoutApp: "card-song", jobs: 2,
     desc: "A song and a cartoon card made for someone: AI writes an original song about them from a few details (13 genres, any language) and draws the card. To make the card sing, open Lipsync Studio with the card art and the song.",
     inputs: [], optional: [["start", "Photo of the person (optional)"]],
     text: { label: "Who is it for? Occasion, tone and a few facts", placeholder: "Birthday for my dad Mike, funny tone: he turns 60, is always working on his novel, loves fishing and terrible puns" },
@@ -601,7 +615,7 @@ ART: one sentence describing a cute cartoon greeting-card illustration for this 
     steps: [(i) => ({ modelId: "suno-music", params: { prompt: i.text ?? "", resolution: "With vocals" } })] },
   { id: "card-art", name: "Card art", cat: "studio", out: "image", hidden: true, desc: "The illustration for a musical card.", inputs: [], optional: [["start", "Photo"]], text: { label: "Card illustration", placeholder: "" },
     steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `A cute vertical greeting card illustration in a warm 3D cartoon style with bright festive colors: ${i.text ?? ""}.${i.start ? " The main character is a cartoon version of the person in image 1, with recognizable hair, face shape and skin tone." : ""} No text or lettering anywhere in the image.`, start: i.start, aspect: "9:16", resolution: "1K" } })] },
-  { id: "short-drama", name: "Short Drama", cat: "studio", badge: "NEW", out: "text", fanoutApp: "drama-scene",
+  { id: "short-drama", name: "Short Drama", cat: "studio", badge: "NEW", out: "text", fanoutApp: "drama-scene", jobs: 5,
     desc: "Turn a premise or a pasted script into one vertical micro-drama episode: five shots with spoken dialogue and a cliffhanger. Add a photo of your lead so the same face carries through every shot. Then Join the clips.",
     inputs: [], optional: [["start", "Photo of your lead (recommended)"]],
     text: { label: "Premise or script", placeholder: "A nurse discovers her new patient is the husband she was told died ten years ago" },
@@ -616,6 +630,53 @@ Write ONE vertical episode of exactly 5 shots in this order: hook (immediate int
         input: { text: `Live-action vertical micro-drama. ${g} The lead: ${str(j.character) || "the main character"}. ${str(sc.shot)}${str(sc.line) ? ` Dialogue: "${str(sc.line)}"` : ""}`, start: i.start, tier: i.tier, aspect: "9:16" },
       }));
     } },
+  { id: "anime-studio", name: "Anime Studio", cat: "studio", badge: "NEW", out: "text", fanoutApp: "anime-scene", jobs: 5,
+    desc: "Turn an idea or a pasted script into one short anime episode: five scenes with the same hero, drawn and animated in the style you pick. Then Join the clips.",
+    inputs: [], optional: [["start", "Hero: photo, sketch or manga panel (optional)"]],
+    text: { label: "Story idea or script", placeholder: "A night-train conductor discovers every passenger is a ghost who missed their last stop" },
+    choice: { label: "Anime style", options: Object.keys(ANIME_STYLES) },
+    steps: [ask((i) => `You are an anime series director. Story idea or script: ${i.text?.trim()}
+Write ONE short original anime episode of exactly 5 scenes in this order: opening hook, build, confrontation, climax, closing beat that makes people want the next episode. If the text is a script, adapt its most dramatic moment. Only original characters, never ones from existing series. Reply with JSON only: {"title":"episode title","character":"one sentence describing the hero's age, face, hair color and style, and outfit","scenes":[{"shot":"1-2 sentences: framing, action, setting and time of day","line":"one short spoken line, max 12 words, or empty"}]}. Write the title and spoken lines in the same language as the story.${i.start ? " The hero is the character in the attached image; describe their look from it." : ""}`, (i) => ({ start: i.start }))],
+    fanout: (i, notes) => {
+      const j = jsonOf(notes);
+      return (Array.isArray(j.scenes) ? (j.scenes as Record<string, unknown>[]) : []).slice(0, 5).map((sc, n) => ({
+        appId: "anime-scene", label: `Scene ${n + 1}`,
+        input: { text: `${ANIME_STYLES[i.choice ?? ""] ?? ANIME_STYLES["Shonen (action)"]}. The hero: ${str(j.character) || "the main character"}. ${str(sc.shot)}${str(sc.line) ? ` Dialogue: "${str(sc.line)}"` : ""}`, start: i.start, tier: i.tier, aspect: "16:9" },
+      }));
+    } },
+  { id: "anime-scene", name: "Anime scene", cat: "studio", out: "video", hidden: true, desc: "One scene of an anime episode.", inputs: [], optional: [["start", "Hero"]], text: { label: "Shot", placeholder: "" },
+    steps: [
+      (i) => ({ modelId: "nano-banana-3", params: { prompt: `One full-screen frame of an original anime episode, drawn as ${i.text}${i.start ? " The hero is the character in image 1, drawn in this anime style with recognizable hair, face shape and outfit." : ""} Hand-drawn 2D animation, no text, captions or speech bubbles.`, start: i.start, aspect: "16:9", resolution: "1K" } }),
+      animate((i) => `2D anime animation in the same drawn style as the frame, never photorealistic. ${i.text}`),
+    ] },
+  { id: "playable", name: "Playable", cat: "games", badge: "NEW", out: "text",
+    desc: "Describe a mini-game and get a playable ad: AI builds a small game that runs in the browser. Play it here, then download one HTML file.",
+    inputs: [], optional: [["video", "Gameplay to copy (3–30s, optional)"], ["start", "Art or product to match (optional)"]],
+    text: { label: "Game idea, and the link the end button opens", placeholder: "Catch falling strawberries in a jar, avoid the wasps. Button: Order now, https://myshop.com" },
+    choice: { label: "Genre", options: PLAYABLE_GENRES },
+    steps: [ask((i) => `You build HTML5 playable ads. Make ONE complete, polished, bug-free mini-game. Genre: ${i.choice ?? "Runner"}. Idea: ${i.text?.trim()}${i.video ? "\nThe attached clip is gameplay: rebuild its layout, controls, timing and pacing." : ""}${i.start ? "\nMatch the characters, product and colors of the attached image, drawn as simple canvas shapes." : ""}
+Rules:
+- One self-contained HTML file: inline CSS and JavaScript only. No external files, fonts, images, libraries or network requests, no localStorage. Draw everything on a <canvas>, sounds with WebAudio after the first tap.
+- Fills any screen size, portrait or landscape, and handles resize. Works with touch, mouse and keyboard (arrows / space).
+- Flow: a title with a one-line instruction and "Tap to play", about 30 seconds of play with a visible score and rising difficulty, then an end card with the score, "Play again" and one big call-to-action button.
+- The call-to-action opens the link given in the idea: if window.mraid exists call mraid.open(url), else window.open(url, "_blank"). Without a link, leave that button out.
+- requestAnimationFrame with delta time, particles and juicy feedback, readable high-contrast text in the language of the idea.
+Reply with ONLY the HTML code, starting with <!DOCTYPE html>.`, (i) => ({ video: i.video, start: i.start }))] },
+  { id: "roblox-studio", name: "Roblox Studio", cat: "games", badge: "NEW", out: "text", fanoutApp: "roblox-thumb", jobs: 1,
+    desc: "Describe a Roblox game and get a script that builds the map and runs the rules, plus a thumbnail. Paste it into Roblox Studio and press Play.",
+    inputs: [], text: { label: "Your game", placeholder: "Floating platforms in space with low gravity. Collect spinning gold coins, dodge slow asteroids" },
+    choice: { label: "Type", options: ROBLOX_GENRES },
+    steps: [ask((i) => `You are a senior Roblox developer. Write ONE complete Luau server Script (for ServerScriptService in an empty Baseplate) for this game. Type: ${i.choice ?? "Collect the coins"}. Idea: ${i.text?.trim()}
+Rules:
+- The script builds the whole map with Instance.new (anchored parts, SpawnLocation, lighting, sky colors) and runs all the rules. It works by itself: no asset ids, no plugins, no other scripts, no HttpService, no require, no loadstring.
+- Server-authoritative: scores live in a leaderstats folder, every touch is checked and debounced on the server, and nothing from the client is trusted.
+- Use the task library, clean up connections and parts, handle players joining, leaving and respawning.
+- Put the settings people will tweak (speeds, amounts, colors) in a CONFIG table at the top.
+- Start with Luau comments: the game's name, then how to install it (1. open a Baseplate in Roblox Studio, 2. ServerScriptService > + > Script, 3. paste everything, 4. press Play), then what to tweak. Comments in the language of the idea.
+Reply with ONLY the Luau code.`)],
+    fanout: (i) => [{ appId: "roblox-thumb", label: "Thumbnail", input: { text: `${i.choice ?? ""}: ${i.text ?? ""}` } }] },
+  { id: "roblox-thumb", name: "Game thumbnail", cat: "games", out: "image", hidden: true, desc: "The thumbnail for a game.", inputs: [], text: { label: "Game", placeholder: "" },
+    steps: [(i) => ({ modelId: "nano-banana-3", params: { prompt: `An exciting game thumbnail in a colorful blocky 3D toy-character style, original characters, dynamic action pose, bright lighting, strong depth. The game: ${i.text ?? ""}. No text, logos or watermark.`, aspect: "16:9", resolution: "1K" } })] },
   { id: "relight", name: "Relight", cat: "style", badge: "PRO", out: "image", desc: "Change the lighting of any photo.", inputs: photo,
     choice: { label: "Lighting", options: ["Golden hour", "Studio softbox", "Neon night", "Dramatic rim light", "Candlelight", "Overcast soft", "Hard noon sun"] },
     steps: [nano((i) => `Relight this photo with ${i.choice ?? "Golden hour"} lighting. Keep the subject, composition and every detail identical; only the light, shadows and color temperature change.`)] },
@@ -782,6 +843,6 @@ export function appCost(app: App, input: AppInput): number {
     return sum + estimateUsd(m, params.duration > 0 ? params.duration : 10, params.resolution, params.audio);
   }, 0);
   if (!app.fanout) return own;
-  const scenes = Number(input.choice) || 3; // Scenes choice (URL to Video: 3)
+  const scenes = app.jobs ?? (Number(input.choice) || 3); // Scenes / Ads choice (URL to Video: 3)
   return own + scenes * appCost(appById(app.fanoutApp ?? "scene-shot")!, { ...input, text: "x" }) + 0.01;
 }

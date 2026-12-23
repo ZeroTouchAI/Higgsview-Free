@@ -1,5 +1,6 @@
 // Runs model calls and walks multi-step Apps.
 import { chat, kie } from "@/lib/kie";
+import { fetchPage } from "@/lib/safeFetch";
 import type { Model, Params } from "@/lib/models";
 import { appStep, jsonOf, stepsOf, type App, type AppInput } from "@/lib/apps";
 
@@ -13,9 +14,7 @@ const TOOLS: Record<string, (p: Params) => Promise<Result>> = {
   "page-brief": async (p) => {
     const [url, ...rest] = p.prompt.split("\n");
     if (!/^https?:\/\//.test(url.trim())) throw new Error("Paste a full link starting with https://");
-    const host = new URL(url.trim()).hostname;
-    if (/^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/i.test(host)) throw new Error("That address can't be read.");
-    const html = await fetch(url.trim(), { headers: { "User-Agent": "Mozilla/5.0 (Higgsview)" } }).then((r) => r.text());
+    const html = await fetchPage(url.trim());
     const meta = (k: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]+content=["']([^"']+)`, "i"))?.[1];
     const image = meta("og:image") ?? meta("twitter:image");
     const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 6000);
