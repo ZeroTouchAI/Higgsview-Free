@@ -82,7 +82,7 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
             <div className="flex flex-wrap items-start justify-end gap-2">
               <p className="line-clamp-2 min-w-[45%] flex-1 text-fg/80" title={i.prompt}>{i.prompt}</p>
               {i.kind === "text" && i.text && !["playable", "roblox-studio"].includes(i.app?.id ?? "") ? <CopyButton text={readable(i.text)} title="Copy text" /> : <CopyButton text={i.prompt} title="Copy prompt" />}
-              {(i.params || i.app) && <RegenButton item={i} />}
+              {i.kind === "video" && i.url && !unavailable(i) && <Link href={`/brand?id=${i.id}`} title="Put your exact brand name, tagline or logo on this video (always spelled right)" className="rounded-md bg-chip px-2 py-1 font-semibold hover:text-fg">✎ Add text</Link>}
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2 text-muted">
               <span className="rounded bg-chip px-1.5 py-0.5">{i.modelName}</span>
@@ -96,8 +96,8 @@ export default function Feed({ items, kind, onContinue, onExtend }: { items: Ite
                 {i.group && i.group !== i.id && i.kind === "video" && (/ · Part \d/.test(i.modelName)
                   ? <Link href={`/join?group=${i.group}`} className="rounded-md bg-lime px-2 py-1 font-semibold text-black hover:brightness-110">⧉ Join both parts into one video</Link>
                   : <Link href={`/join?group=${i.group}`} className="rounded bg-chip px-2 py-1 hover:text-fg">⧉ Join</Link>)}
-                {i.kind === "video" && i.url && !unavailable(i) && <Link href={`/brand?id=${i.id}`} title="Put your exact brand name, tagline or logo on this video (always spelled right)" className="rounded-md bg-chip px-2 py-1 font-semibold hover:text-fg">✎ Add text</Link>}
                 <EditButton item={i} />
+                {(i.params || i.app) && <RegenButton item={i} />}
                 {hasFile(i) && <DownloadButton item={i} />}
                 {(hasFile(i) || i.driveLink) && <DriveButton item={i} />}
                 <button onClick={async () => (await ask({ title: "Delete from History?", message: "It disappears from your History. Its cost still counts on the Spending page.", confirm: "Delete", tone: "danger" })) && removeItem(i.id)} aria-label="Delete" className="rounded bg-chip px-2 py-1 hover:text-red-300">✕</button>
@@ -188,7 +188,7 @@ function EditButton({ item }: { item: Item }) {
   const router = useRouter();
   const url = editUrl(item);
   // `n` makes every click start over, also when this result is already open.
-  return url ? <button onClick={() => router.push(`${url}edit=${item.id}&n=${Date.now()}`)} title="Open this again with the same prompt, pictures and settings, so you can change something first" className={`shrink-0 ${ACTION} bg-fg text-black`}>✎ Edit &amp; retry</button> : null;
+  return url ? <button onClick={() => router.push(`${url}edit=${item.id}&n=${Date.now()}`)} title="Open this again with the same prompt, pictures and settings, so you can change something first" className={`shrink-0 ${ACTION} bg-fg text-black`}>✎ Edit &amp; Retry</button> : null;
 }
 
 // Runs the exact same generation again (same model/app, settings and inputs).
