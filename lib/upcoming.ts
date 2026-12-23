@@ -42,6 +42,9 @@ const KNOWN: Record<string, [Status, string]> = {
   "/ai-video-translator": ["built", "AI Video Translator"], "/ai-voice-changer": ["built", "AI Voice Changer"], "/ai-clothes-changer": ["built", "AI Clothes Changer"], "/ai-hairstyle-changer": ["built", "AI Hairstyle Changer"],
   "/ads-studio-intro": ["built", "Ads Studio app"],
   "/apps/cosplay-ahegao": ["ignored", "Not building: sexualized content"],
+  "/anime-studio-intro": ["built", "Anime Studio app (idea or pasted script to one 5-scene episode; no saved cast, script files or multi-episode series)"],
+  "/roblox-studio-intro": ["built", "Roblox Studio app (idea to a paste-in game script + thumbnail; no MCP agent inside Studio, 3D models or rigs)"],
+  "/playable-intro": ["built", "Playable app (idea or gameplay clip to one HTML mini-game; no sprite uploads or per-network exports)"], "/playable": ["built", "Playable app"],
   "/short-drama-intro": ["built", "Short Drama app (one 5-shot episode from a premise or script; no cast sheets, multi-episode series, script upload or export)"],
   "/talents-intro": ["ignored", "Creator program (apply, pitch, funding); not a generator"],
   "/canvas-intro": ["ignored", "Node-based collaborative workspace, a separate product; not a one-click generator"],
@@ -107,10 +110,10 @@ async function scan(prev: Upcoming): Promise<Upcoming> {
   return { checkedAt: Date.now(), items };
 }
 
-// Returns the tracker, re-scanning Higgsfield at most once a day (or when forced).
+// Returns the tracker, re-scanning Higgsfield at most once a day (forced: every 10 min, since any user can press "Check now").
 export async function getUpcoming(force = false): Promise<Upcoming> {
   const { data } = await readJson<Upcoming>(PATH, EMPTY);
-  if (!force && Date.now() - data.checkedAt < DAY) return data;
+  if (Date.now() - data.checkedAt < (force ? 10 * 60 * 1000 : DAY)) return data;
   try {
     const fresh = await scan(data);
     return mutateJson<Upcoming>(PATH, EMPTY, (cur) => ({ ...fresh, items: { ...cur.items, ...fresh.items } })); // the scan started from `data`, so it wins

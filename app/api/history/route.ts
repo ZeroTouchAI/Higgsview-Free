@@ -49,10 +49,11 @@ export async function GET() {
 // POST: import items (one-time migration of old per-browser localStorage history).
 export async function POST(req: Request) {
   const incoming = (await req.json()) as Item[];
-  if (!Array.isArray(incoming)) return Response.json({ error: "array required" }, { status: 400 });
+  if (!Array.isArray(incoming) || incoming.length > 1000) return Response.json({ error: "array of up to 1000 items required" }, { status: 400 });
+  const safe = (i: Item) => [i.url, i.driveLink, i.driveFolder?.link].every((u) => !u || /^https:\/\//.test(u)); // these become links on the page
   const next = await mutate((all) => {
     const ids = new Set(all.map((i) => i.id));
-    return [...incoming.filter((i) => i?.id && !ids.has(i.id)), ...all].sort((a, b) => b.createdAt - a.createdAt);
+    return [...incoming.filter((i) => i?.id && !ids.has(i.id) && safe(i)), ...all].sort((a, b) => b.createdAt - a.createdAt);
   });
   return Response.json(next);
 }
