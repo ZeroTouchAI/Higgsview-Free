@@ -89,6 +89,18 @@ export const playableHtml = (t = "") => {
   const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:">`;
   return `<!DOCTYPE html>\n${csp}\n${codeOf(t).replace(/^\s*<!doctype[^>]*>/i, "")}`;
 };
+// A text answer as people should see it: storyboard JSON becomes plain lines, so no code shows on screen.
+export const readable = (t = "") => {
+  const j = jsonOf(t);
+  if (!Object.keys(j).length) return t.trim();
+  const say = (v: unknown): string => Array.isArray(v) ? v.map((x, n) => `${n + 1}. ${say(x)}`).join("\n")
+    : v && typeof v === "object" ? Object.values(v).map(say).filter(Boolean).join(" · ")
+    : typeof v === "string" || typeof v === "number" ? String(v) : "";
+  return Object.entries(j).filter(([, v]) => !/^https?:/.test(String(v))).map(([k, v]) => {
+    const s = say(v);
+    return s && `${k[0].toUpperCase()}${k.slice(1)}:${Array.isArray(v) ? "\n" : " "}${s}`;
+  }).filter(Boolean).join("\n\n");
+};
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const photo: [Slot, string][] = [["start", "Your photo"]];
 const product: [Slot, string][] = [["start", "Product photo"]];

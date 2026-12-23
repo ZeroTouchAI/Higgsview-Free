@@ -1,10 +1,11 @@
 "use client";
 import { askToPay } from "@/components/Dialog";
 import { askDriveSave } from "@/components/DriveSync";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { byId, defaultRes, estimateUsd } from "@/lib/models";
-import { refreshHistory, useHistory } from "@/lib/history";
-import { Chip, Upload } from "@/components/Controls";
+import { refreshHistory, useHistory, type Item } from "@/lib/history";
+import { Chip, EditNote, GONE, Upload, probe } from "@/components/Controls";
 import Feed from "@/components/Feed";
 
 // Higgsfield Cinema Studio: pick a camera, lens, focal length and up to 3 stacked moves; we turn them into
@@ -32,22 +33,43 @@ function Picker({ label, options, value, onPick }: { label: string; options: str
   );
 }
 
-export default function CinemaStudio() {
-  const [mode, setMode] = useState<"video" | "photo">("video");
-  const [camera, setCamera] = useState(CAMERAS[0]);
-  const [lens, setLens] = useState(LENSES[0]);
-  const [focal, setFocal] = useState("35mm");
-  const [aperture, setAperture] = useState(APERTURES[0]);
-  const [moves, setMoves] = useState<string[]>(["Dolly In"]);
-  const [modelId, setModelId] = useState("kling-3");
-  const [aspect, setAspect] = useState("");
-  const [res, setRes] = useState("");
-  const [dur, setDur] = useState(0);
-  const [start, setStart] = useState<string>();
-  const [prompt, setPrompt] = useState("");
+export default function CinemaPage() {
+  return <Suspense><Loader /></Suspense>;
+}
+
+// ?edit=<History id> ("Edit & retry" on a result): starts with everything that shot was made with.
+function Loader() {
+  const sp = useSearchParams();
+  const from = useHistory(true).find((i) => i.id === sp.get("edit"));
+  return <CinemaStudio key={`${sp.get("n")} ${from?.id}`} from={from} />;
+}
+
+// Reads the choices back out of the finished prompt (see fullPrompt below).
+function readShot(i?: Item) {
+  const m = i && /^([^]*?)\s*Shot on (.+?) with a (.+?) lens at (\S+), (.+?)\. (?:Camera movement: (.+?)\.)?/.exec(i.prompt);
+  return m ? { prompt: m[1], camera: m[2], lens: m[3], focal: m[4], aperture: m[5], moves: m[6]?.split(", then ") ?? [] } : undefined;
+}
+
+function CinemaStudio({ from }: { from?: Item }) {
+  const [shot] = useState(() => readShot(from));
+  const p = from?.params;
+  const [mode, setMode] = useState<"video" | "photo">(from?.kind === "image" ? "photo" : "video");
+  const [camera, setCamera] = useState(shot?.camera ?? CAMERAS[0]);
+  const [lens, setLens] = useState(shot?.lens ?? LENSES[0]);
+  const [focal, setFocal] = useState(shot?.focal ?? "35mm");
+  const [aperture, setAperture] = useState(shot?.aperture ?? APERTURES[0]);
+  const [moves, setMoves] = useState<string[]>(shot?.moves ?? ["Dolly In"]);
+  const [modelId, setModelId] = useState(from?.modelId ?? "kling-3");
+  const [aspect, setAspect] = useState(p?.aspect ?? "");
+  const [res, setRes] = useState(p?.resolution ?? "");
+  const [dur, setDur] = useState(p?.duration ?? 0);
+  const [start, setStart] = useState(p?.start);
+  const [prompt, setPrompt] = useState(shot?.prompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const items = useHistory().filter((i) => i.prompt.includes("Shot on ") && i.kind === (mode === "video" ? "video" : "image"));
+
+  useEffect(() => { if (p?.start) probe(p.start).then((ok) => { if (ok == null) { setStart(undefined); setError(GONE); } }); }, [p?.start]);
 
   const list = mode === "video" ? VIDEO_MODELS : PHOTO_MODELS;
   const model = byId(list.includes(modelId) ? modelId : list[0])!;
@@ -93,6 +115,7 @@ export default function CinemaStudio() {
           </div>
         </div>
 
+        {from && <EditNote />}
         <Picker label="Camera" options={CAMERAS} value={camera} onPick={setCamera} />
         <Picker label="Lens" options={LENSES} value={lens} onPick={setLens} />
         <Picker label="Focal length" options={FOCALS} value={focal} onPick={setFocal} />

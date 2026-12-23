@@ -1,19 +1,34 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { refreshHistory, unavailable, useHistory, type Item } from "@/lib/history";
-import { GOOGLE_CLIENT_ID, autoSave, connectDrive, driveConnected, driveMinutesLeft, disconnectDrive, onDriveChange, saveToDrive, setAutoSave } from "@/lib/google";
+import { GOOGLE_CLIENT_ID, autoSave, connectDrive, driveConnected, driveMinutesLeft, disconnectDrive, loadGoogle, onDriveChange, saveToDrive, setAutoSave } from "@/lib/google";
 import { KIE_KEEP_DAYS } from "@/lib/history";
 import { ask, tell } from "@/components/Dialog";
 import { kieBlob } from "@/lib/kieFile";
 import { makeThumb } from "@/components/Controls";
+import { codeOf, playableHtml, readable } from "@/lib/apps";
+
+// Has a file to download or save: a result Kie still keeps, or something made from text (a game, a script, an answer).
+export const hasFile = (i: Item) => i.state === "success" && (i.kind === "text" ? !!i.text : !!i.url && !unavailable(i));
+
+// The result as a named file (used by Download and by Google Drive).
+export async function itemFile(i: Item): Promise<{ blob: Blob; name: string }> {
+  const app = i.app?.id;
+  const [ext, made, type] = i.kind !== "text" ? [i.url!.match(/\.(\w{3,4})(\?|$)/)?.[1] ?? (i.kind === "video" ? "mp4" : i.kind === "audio" ? "mp3" : "png")]
+    : app === "playable" ? ["html", playableHtml(i.text), "text/html"]
+    : app === "roblox-studio" ? ["lua", codeOf(i.text), "text/plain"]
+    : ["txt", readable(i.text), "text/plain"];
+  const when = new Date(i.createdAt).toISOString().slice(0, 19).replace(/:/g, "-");
+  return { blob: made == null ? await kieBlob(i.url!) : new Blob([made], { type }), name: `higgsview-${app ?? i.modelId}-${when}-${i.id.slice(0, 4)}.${ext}` };
+}
 
 // Saves one result to the user's Google Drive and records the link (+ a small still for when Kie deletes the file).
 export async function saveItemToDrive(item: Item) {
-  const ext = item.kind === "video" ? "mp4" : item.kind === "audio" ? "mp3" : "png";
-  const file = await kieBlob(item.url!);
-  const saved = await saveToDrive(file, `higgsview-${item.modelId}-${new Date(item.createdAt).toISOString().slice(0, 19).replace(/:/g, "-")}.${ext}`);
-  const thumb = item.kind === "audio" ? undefined : await makeThumb(file);
-  await fetch("/api/export", { method: "POST", body: JSON.stringify({ id: item.id, link: saved.link, folder: saved.folder, folderName: saved.folderName, thumb }) });
+  const { blob, name } = await itemFile(item);
+  const saved = await saveToDrive(blob, name);
+  const thumb = item.kind === "video" || item.kind === "image" ? await makeThumb(blob) : undefined;
+  const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ id: item.id, link: saved.link, folder: saved.folder, folderName: saved.folderName, thumb }) });
+  if (!r.ok) throw new Error("It's in your Drive, but Higgsview couldn't remember that. Check your connection.");
   await refreshHistory();
 }
 
@@ -51,28 +66,72 @@ export function useDrive() {
   const connected = useSyncExternalStore(subscribe, driveConnected, () => false);
   const minutes = useSyncExternalStore(subscribe, driveMinutesLeft, () => 0);
   const auto = useSyncExternalStore(subscribe, () => JSON.stringify(autoSave()), () => "{}");
-  return { connected, minutes, auto: JSON.parse(auto) as { on?: boolean; since?: number } };
+  const queued = useSyncExternalStore(subscribe, () => sweep, () => undefined);
+  return { connected, minutes, sweep: queued, auto: JSON.parse(auto) as { on?: boolean; since?: number } };
 }
 
-// Results that auto-save should send to Drive: finished after auto-save was switched on, still downloadable, not saved yet.
-const waiting = (items: Item[], since = 0) =>
-  items.filter((i) => i.state === "success" && i.url && i.kind !== "text" && !i.driveLink && !unavailable(i) && i.createdAt >= since);
+// "Save everything to Drive" (History page): the ids still to send. The queue below works through them.
+let sweep: string[] | undefined;
+const setSweep = (ids?: string[]) => { sweep = ids; dispatchEvent(new Event("hv_drive")); };
+const tried = new Set<string>(); // sent or failed since this page loaded: never uploaded twice by the queue
+const canSave = (i: Item) => hasFile(i) && !i.driveLink;
 
-// Mounted once (root layout). While auto-save is on and Drive is connected, saves new results one at a time.
-// Google's Drive permission lasts about an hour; when it lapses, results wait until the user presses Reconnect.
+// Mounted once (root layout), so it keeps going while the user moves around the site. Sends results to Drive one at
+// a time: everything in the sweep, and new results while auto-save is on. Google's Drive permission lasts about an
+// hour; when it lapses, results wait until the user presses Reconnect.
 export function DriveAutoSave() {
   const items = useHistory();
-  const { connected, auto } = useDrive();
+  const { connected, auto, sweep } = useDrive();
   const busy = useRef(false);
-  const failed = useRef(new Set<string>());
   useEffect(() => {
-    if (!auto.on || !connected || busy.current) return;
-    const next = waiting(items, auto.since).find((i) => !failed.current.has(i.id));
+    if (!connected || busy.current) return;
+    // Oldest first: Kie deletes those soonest.
+    const next = items.findLast((i) => canSave(i) && !tried.has(i.id) && (sweep?.includes(i.id) || (auto.on && i.kind !== "text" && i.createdAt >= (auto.since ?? 0))));
     if (!next) return;
     busy.current = true;
-    saveItemToDrive(next).catch(() => { if (driveConnected()) failed.current.add(next.id); }) // a lapsed connection isn't a failure: retry after Reconnect.finally(() => { busy.current = false; refreshHistory(); });
-  }, [items, connected, auto.on, auto.since]);
+    saveItemToDrive(next)
+      .then(() => tried.add(next.id), () => { if (driveConnected()) tried.add(next.id); }) // a lapsed connection isn't a failure: retry after Reconnect
+      .finally(() => { busy.current = false; refreshHistory(); });
+  }, [items, connected, auto.on, auto.since, sweep]);
   return null;
+}
+
+const DRIVE_BLUE = "rounded-xl px-3 py-2 text-sm font-semibold text-white [background-image:radial-gradient(39.71%_136.54%_at_51.64%_117.31%,#22D3EE_0%,#1f3f99_100%)] hover:brightness-110 disabled:opacity-60";
+
+// History page: sends everything that is still available to Google Drive. Pressing it again skips what is already there.
+export function SaveAllToDrive() {
+  const items = useHistory();
+  const { connected, sweep } = useDrive();
+  useEffect(() => { loadGoogle().catch(() => {}); }, []); // loaded before the click, so Google's popup isn't blocked
+  if (!GOOGLE_CLIENT_ID || !items.length) return null;
+  const open = items.filter(canSave);
+  const left = open.filter((i) => sweep?.includes(i.id) && !tried.has(i.id)).length;
+  const failed = open.filter((i) => sweep?.includes(i.id) && tried.has(i.id)).length;
+  const connect = async () => {
+    try { await connectDrive(); return true; } catch (e) { await tell("Google Drive didn't connect", (e as Error).message); return false; }
+  };
+  async function start() {
+    const n = open.length;
+    if (!(await ask({ title: `Save ${n} ${n === 1 ? "result" : "results"} to Google Drive?`, message: "Everything in your History that isn't in your Drive yet is copied there, one by one. It's free. You can keep using Higgsview, just leave it open until it's done.", confirm: "▲ Save everything" }))) return;
+    if (!(await connect())) return;
+    open.forEach((i) => tried.delete(i.id));
+    setSweep(open.map((i) => i.id));
+  }
+  if (left)
+    return (
+      <span className="flex items-center gap-2" role="status">
+        {connected
+          ? <span className="text-sm text-fg/90">▲ Saving {sweep!.length - left + 1} of {sweep!.length} to Drive…</span>
+          : <button onClick={connect} className={DRIVE_BLUE}>▲ Reconnect Drive to finish ({left} left)</button>}
+        <button onClick={() => setSweep()} className="rounded-xl bg-chip px-3 py-2 text-sm hover:text-fg">Stop</button>
+      </span>
+    );
+  return (
+    <span className="flex items-center gap-2">
+      {failed > 0 && <span role="alert" className="text-sm text-red-300">{failed} couldn&apos;t be saved</span>}
+      <button onClick={start} disabled={!open.length} className={DRIVE_BLUE}>{open.length ? `▲ ${failed ? "Try again" : "Save everything to Google Drive"} (${open.length})` : "✓ Everything is in Google Drive"}</button>
+    </span>
+  );
 }
 
 // Profile: connection status, connect/reconnect, and the auto-save switch.

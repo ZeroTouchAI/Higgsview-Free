@@ -55,9 +55,12 @@ for (const u of ["http://127.0.0.1/", "http://[::1]/", "http://2130706433/", "ht
 console.log("ok — page reader refuses private addresses");
 
 // Storyboard parsing: AI answers often wrap JSON in prose/code fences.
-import { jsonOf, appById } from "../lib/apps.ts";
+import { jsonOf, appById, readable } from "../lib/apps.ts";
 assert.deepEqual(jsonOf('Sure!\n```json\n{"scenes":[{"shot":"a","line":""}]}\n```'), { scenes: [{ shot: "a", line: "" }] });
 assert.deepEqual(jsonOf("no json here"), {});
+// Text answers never show as code.
+assert.equal(readable("Just words."), "Just words.");
+assert.equal(readable('```json\n{"title":"T","scenes":[{"shot":"a","line":"hi"},"b"],"pageImage":"https://x/y.png"}\n```'), "Title: T\n\nScenes:\n1. a · hi\n2. b");
 const kids = appById("script-to-video")!.fanout!({ tier: "draft" }, '{"scenes":[{"shot":"s1","line":"hi"},{"shot":"s2","line":""}]}');
 assert.equal(kids.length, 2);
 assert.ok(kids[0].input.text!.includes('"hi"') && kids.every((k) => appById(k.appId)));
@@ -93,3 +96,12 @@ await assert.rejects(chatWith("k", "p"), /down/); // all failed: try every one a
 assert.equal(calls.length, TEXT_MODELS.length * 2 - 1);
 globalThis.fetch = realFetch;
 console.log("ok — text AI falls back");
+
+// "Edit & retry": what the studio adds to a prompt comes off again, for every preset.
+import { packPrompt, unpackPrompt } from "../lib/prompt.ts";
+import { PRESETS } from "../lib/models.ts";
+for (const preset of PRESETS) for (const faithful of [true, false]) for (const [brand, noText] of [["", false], ["", true], ["Ann's Café 2", false]] as const) {
+  const back = unpackPrompt(packPrompt({ prompt: "A cat. It jumps.", preset: preset.prompt, faithful, brand, noText }));
+  assert.deepEqual(back, { prompt: "A cat. It jumps.", preset, brand, noText });
+}
+console.log("ok — Edit & retry restores the prompt");
