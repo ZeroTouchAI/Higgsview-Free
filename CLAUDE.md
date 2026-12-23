@@ -5,7 +5,7 @@ two share one version number (`VERSION` in `components/AccountMenu.tsx` + `packa
 
 - No owner-specific values: no personal email, domain, Google client ID, project IDs or keys. Use the env vars in `.env.example`
   (`SITE_HOST`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_SITE_OWNER`, `OWNER_EMAIL`).
-- Keep `lib/kieLinks.ts` (the Kie.ai referral code) and the "More from the makers" footer (`components/Footer.tsx`, `lib/projects.ts`).
+- Keep `lib/kieLinks.ts` (the Kie.ai referral code) and the "More from the makers" footer (`components/Footer.tsx`, `components/MoreFromMakers.tsx`, copied from github.com/ZeroTouchAI/More-from-the-makers).
 - If you fix something here that the private repo lacks (e.g. the address check in `lib/run.ts`), tell the owner so it is ported back.
 
 ## New feature = new image
