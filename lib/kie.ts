@@ -1,6 +1,7 @@
 // Server-only Kie.ai client. Each user's Kie key lives only in their browser and comes with every request as
 // the x-kie-key header; it's used for that request and never stored. The owner (OWNER_EMAIL) may fall back to env KIE_API_KEY.
 import { currentUser, isOwner } from "@/lib/auth";
+import { chatWith } from "@/lib/chat";
 const BASE = "https://api.kie.ai";
 
 async function apiKey() {
@@ -23,22 +24,5 @@ export async function kie(path: string, init: RequestInit = {}) {
   return json.data;
 }
 
-// Text/vision AI through Kie (Gemini 3.8 Flash, OpenAI-compatible). `media` = image, video, audio or PDF URLs,
-// which Gemini reads directly (all sent as `image_url` parts, per Kie's docs).
-export async function chat(prompt: string, media: string[] = []): Promise<string> {
-  const key = await apiKey();
-  const res = await fetch(`${BASE}/gemini-3-8-flash-openai/v1/chat/completions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      stream: false,
-      reasoning_effort: "low",
-      messages: [{ role: "user", content: [{ type: "text", text: prompt }, ...media.map((url) => ({ type: "image_url", image_url: { url } }))] }],
-    }),
-    cache: "no-store",
-  });
-  const json = await res.json().catch(async () => ({ error: { message: `${res.status} ${(await res.text()).slice(0, 200)}` } }));
-  const text = json.choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new Error(json.error?.message || json.msg || "Text AI returned nothing");
-  return text.trim();
-}
+// Text/vision AI with the user's key (models and backups: lib/chat.ts).
+export const chat = async (prompt: string, media: string[] = []) => chatWith(await apiKey(), prompt, media);
