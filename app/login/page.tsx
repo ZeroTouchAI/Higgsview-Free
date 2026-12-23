@@ -24,7 +24,7 @@ export default function Login() {
       <span className="grid size-12 place-items-center rounded-xl bg-fg text-2xl font-black text-black">H</span>
       <h1 className="text-3xl font-black uppercase">Higgsview</h1>
       <p className="text-sm text-fg/80">Free AI video &amp; image studio. Every top model, at raw Kie.ai prices: no subscription.</p>
-      <div ref={button} className="min-h-11" />
+      <div ref={button} className="min-h-11 scheme-light" />
       {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
       <p className="text-xs text-muted">Sign in with Google to keep your history on every device. <a href="/privacy" className="underline hover:text-fg">Privacy Policy</a></p>
     </div>
