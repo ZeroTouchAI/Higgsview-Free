@@ -71,3 +71,20 @@ const noThumb = [...APPS.filter((a) => !a.hidden).map((a) => a.id), ...MODELS.fi
   .filter((id) => !existsSync(`public/thumbs/${id}.jpg`));
 assert(!noThumb.length, `missing public/thumbs/<id>.jpg for: ${noThumb.join(", ")} (prompts: node scripts/thumb-prompts.ts)`);
 console.log("ok — every card has an image");
+
+// Text AI: a model that is down hands over to the next one; a bad key or empty balance stops at once.
+import { chatWith, TEXT_MODELS } from "../lib/chat.ts";
+const realFetch = globalThis.fetch;
+let calls: string[] = [];
+const fake = (answer: (n: number) => unknown) => { calls = []; globalThis.fetch = (async (u: string) => { calls.push(u); return new Response(JSON.stringify(answer(calls.length))); }) as typeof fetch; };
+fake((n) => (n === 1 ? { code: 500, msg: "down" } : { choices: [{ message: { content: " hi " } }] }));
+assert.equal(await chatWith("k", "p"), "hi");
+assert(calls.length === 2 && calls[1].includes(TEXT_MODELS[1]));
+fake(() => ({ code: 402, msg: "no credit" }));
+await assert.rejects(chatWith("k", "p"), /no credit/);
+assert.equal(calls.length, 1);
+fake(() => ({ code: 500, msg: "down" }));
+await assert.rejects(chatWith("k", "p"), /down/);
+assert.equal(calls.length, TEXT_MODELS.length);
+globalThis.fetch = realFetch;
+console.log("ok — text AI falls back");
